@@ -24,4 +24,9 @@ public class UserController {
     public ResponseEntity<?> getUser(@PathVariable Long id) {
         return userService.getUser(id);
     }
+
+    @GetMapping("/all")
+    public ResponseEntity<?> getAllUsers() {
+        return userService.getAllUsers();
+    }
 }
