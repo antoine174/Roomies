@@ -1,4 +1,11 @@
-@Controller
+package com.rommies.controller;
+
+import com.rommies.entity.User;
+import com.rommies.service.UserService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
 @RequestMapping("/users")
 public class UserController {
 
