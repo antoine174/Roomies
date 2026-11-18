@@ -1,9 +1,12 @@
 package com.rommies.entity;
+
 import jakarta.persistence.*;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "habits")
-@ManyToMany(mappedBy = "habits")
 public class Habits {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -15,7 +18,7 @@ public class Habits {
             joinColumns = @JoinColumn(name = "habit_id"),
             inverseJoinColumns = @JoinColumn(name = "user_id")
     )
-    private List<User> users;
+    private List<User> users = new ArrayList<>();
     @Column(nullable = false, unique = true)
     private String name;
     @Column(nullable = false)
@@ -65,5 +68,19 @@ public class Habits {
         this.category = category;
     }
 
-    
+    public List<User> getUsers() {
+        return users;
+    }
+
+    public void setUsers(List<User> users) {
+        this.users = users;
+    }
+
+    public void addUser(User user) {
+        this.users.add(user);
+    }
+
+    public void removeUser(User user) {
+        this.users.remove(user);
+    }
 }

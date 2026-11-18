@@ -2,6 +2,9 @@ package com.rommies.entity;
 
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "users")
 public class User {
@@ -28,6 +31,9 @@ public class User {
 
     @Column(name = "phone_number")
     private String phoneNumber;
+
+    @ManyToMany(mappedBy = "users")
+    private List<Habits> habits = new ArrayList<>();
 
     public User() {
     }
@@ -96,5 +102,27 @@ public class User {
 
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
+    }
+
+    public List<Habits> getHabits() {
+        return habits;
+    }
+
+    public void setHabits(List<Habits> habits) {
+        this.habits = habits;
+    }
+
+    public void addHabit(Habits habit) {
+        if (!habits.contains(habit)) {
+            habits.add(habit);
+        }
+        if (!habit.getUsers().contains(this)) {
+            habit.getUsers().add(this);
+        }
+    }
+
+    public void removeHabit(Habits habit) {
+        habits.remove(habit);
+        habit.getUsers().remove(this);
     }
 }
