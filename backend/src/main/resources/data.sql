@@ -17,9 +17,9 @@ CREATE TABLE location (
 );
 
 CREATE TABLE users (
-                       user_id INT PRIMARY KEY,
+                       user_id INT AUTO_INCREMENT PRIMARY KEY,
+                       firebase_uid VARCHAR(128) NOT NULL UNIQUE
                        username VARCHAR(255) NOT NULL,
-                       password VARCHAR(255) NOT NULL,
                        email VARCHAR(255) NOT NULL UNIQUE,
                        role VARCHAR(50) NOT NULL,
                        profile_pic VARCHAR(255),
