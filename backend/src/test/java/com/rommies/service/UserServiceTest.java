@@ -87,16 +87,4 @@ class UserServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertNull(response.getBody());
     }
-
-    @Test
-    void getAllUsersReturnsRepositoryList() {
-        List<User> users = List.of(new User(), new User());
-        when(repository.findAll()).thenReturn(users);
-
-        ResponseEntity<?> response = service.getAllUsers();
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertSame(users, response.getBody());
-        verify(repository).findAll();
-    }
 }

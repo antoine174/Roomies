@@ -25,8 +25,5 @@ public class UserController {
         return userService.getUser(id);
     }
 
-    @GetMapping("/all")
-    public ResponseEntity<?> getAllUsers() {
-        return userService.getAllUsers();
-    }
+  
 }
