@@ -1,3 +1,10 @@
+package com.rommies.controller;
+
+import com.rommies.entity.Habits;
+import com.rommies.service.HabitService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
 @RestController
 @RequestMapping("/users/{userId}/habits")
 public class HabitController {
@@ -9,7 +16,7 @@ public class HabitController {
     }
 
     @PostMapping
-    public ResponseEntity<?> createHabit(@RequestBody Habit habit) {
+    public ResponseEntity<?> createHabit(@RequestBody Habits habit) {
         return habitService.createHabit(habit);
     }
 
