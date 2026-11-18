@@ -1,15 +1,9 @@
 package com.rommies.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "users")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class User {
 
     @Id
@@ -34,6 +28,19 @@ public class User {
 
     @Column(name = "phone_number")
     private String phoneNumber;
+
+    public User() {
+    }
+
+    public User(Long id, String username, String password, String email, String role, String profilePic, String phoneNumber) {
+        this.id = id;
+        this.username = username;
+        this.password = password;
+        this.email = email;
+        this.role = role;
+        this.profilePic = profilePic;
+        this.phoneNumber = phoneNumber;
+    }
 
     public Long getId() {
         return id;
