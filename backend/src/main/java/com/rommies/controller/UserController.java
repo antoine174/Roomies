@@ -5,6 +5,8 @@ import com.rommies.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/users")
 public class UserController {
@@ -25,8 +27,13 @@ public class UserController {
         return userService.getUser(id);
     }
 
-    @GetMapping("/all")
-    public ResponseEntity<?> getAllUsers() {
-        return userService.getAllUsers();
+    @GetMapping("/{id}/habits")
+    public ResponseEntity<?> getUserHabits(@PathVariable Long id) {
+        return userService.getUserHabits(id);
+    }
+
+    @PutMapping("/{id}/habits")
+    public ResponseEntity<?> updateUserHabits(@PathVariable Long id, @RequestBody List<Long> habitIds) {
+        return userService.updateUserHabits(id, habitIds);
     }
 }

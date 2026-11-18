@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/users/{userId}/habits")
+@RequestMapping("/habits")
 public class HabitController {
 
     private final HabitService habitService;
@@ -15,28 +15,34 @@ public class HabitController {
         this.habitService = habitService;
     }
 
-    @PostMapping
-    public ResponseEntity<?> createHabit(@RequestBody Habits habit) {
-        return habitService.createHabit(habit);
+    @GetMapping
+    public ResponseEntity<?> getAllHabits() {
+        return habitService.getAllHabits();
     }
 
-    @GetMapping("/habitbyid/{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<?> getHabit(@PathVariable Long id) {
         return habitService.getHabit(id);
     }
 
     @GetMapping("/allHabits")
-    public ResponseEntity<?> getAllHabits() {
+    public ResponseEntity<?> getAllHabitsAlias() {
         return habitService.getAllHabits();
     }
 
+    @GetMapping("/category/{category}")
+    public ResponseEntity<?> getHabitByCategory(@PathVariable String category) {
+        return habitService.getHabitByCategory(category);
+    }
+
+ 
     @GetMapping("/habitbyname/{name}")
     public ResponseEntity<?> getHabitByName(@PathVariable String name) {
         return habitService.getHabitByName(name);
     }
 
-    @GetMapping("/habitbycategory/{category}")
-    public ResponseEntity<?> getHabitByCategory(@PathVariable String category) {
-        return habitService.getHabitByCategory(category);
+    @PostMapping
+    public ResponseEntity<?> createHabit(@RequestBody Habits habit) {
+        return habitService.createHabit(habit);
     }
 }

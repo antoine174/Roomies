@@ -100,3 +100,31 @@ INSERT INTO listing (
              2, 2, 0, 1, 1
          )
 ON CONFLICT (list_id) DO NOTHING;
+
+
+-- changeset team:2
+CREATE TABLE IF NOT EXISTS habits (
+    habit_id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT NOT NULL,
+    category VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_habits (
+    user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    habit_id INT NOT NULL REFERENCES habits(habit_id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, habit_id)
+);
+
+INSERT INTO habits (name, description, category) VALUES
+    ('Early Bird', 'Prefers waking up early in the morning', 'personal'),
+    ('Night Owl', 'Stays active late into the night', 'personal'),
+    ('Non-smoker', 'Does not smoke indoors or outdoors', 'personal'),
+    ('Quiet Studying', 'Prefers a quiet environment for studying and working', 'personal'),
+    ('Clean & Organized', 'Consistently keeps common areas tidy and clean', 'personal'),
+    ('Pet Friendly', 'Loves animals and comfortable living with pets', 'personal'),
+    ('Daily Prayers', 'Practices daily prayers and quiet reflection', 'religous'),
+    ('Halal / Kosher Food', 'Follows religious dietary restrictions', 'religous'),
+    ('Quiet Hours for Worship', 'Respects quiet times during prayer/worship', 'religous'),
+    ('Fasting Observer', 'Observes religious fasting traditions', 'religous')
+ON CONFLICT (name) DO NOTHING;

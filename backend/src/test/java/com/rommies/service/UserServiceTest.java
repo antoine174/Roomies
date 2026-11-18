@@ -1,13 +1,13 @@
 package com.rommies.service;
 
 import com.rommies.entity.User;
+import com.rommies.repository.HabitsRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,33 +16,41 @@ import static org.mockito.Mockito.*;
 class UserServiceTest {
 
     private UserRepository repository;
+    private HabitsRepository habitsRepository;
     private UserService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(UserRepository.class);
-        service = new UserService(repository);
+        habitsRepository = mock(HabitsRepository.class);
+        service = new UserService(repository, habitsRepository);
     }
 
     @Test
     void loginReturnsUserForValidCredentials() {
         User user = new User();
         user.setEmail("mark@example.com");
-        user.setPassword("secret");
-        when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(user));
+        user.setPassword("correctPassword");
+
+        User existingUser = new User();
+        existingUser.setEmail("mark@example.com");
+        existingUser.setPassword("correctPassword");
+
+        when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(existingUser));
 
         ResponseEntity<?> response = service.login(user);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertSame(user, response.getBody());
+        assertSame(existingUser, response.getBody());
     }
 
     @Test
     void loginReturnsUnauthorizedWhenEmailDoesNotExist() {
         User user = new User();
-        user.setEmail("missing@example.com");
-        user.setPassword("secret");
-        when(repository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+        user.setEmail("nonexistent@example.com");
+        user.setPassword("password");
+
+        when(repository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
 
         ResponseEntity<?> response = service.login(user);
 
@@ -52,15 +60,17 @@ class UserServiceTest {
 
     @Test
     void loginReturnsUnauthorizedForWrongPassword() {
-        User stored = new User();
-        stored.setEmail("mark@example.com");
-        stored.setPassword("correct");
-        User attempted = new User();
-        attempted.setEmail("mark@example.com");
-        attempted.setPassword("wrong");
-        when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(stored));
+        User user = new User();
+        user.setEmail("mark@example.com");
+        user.setPassword("wrongPassword");
 
-        ResponseEntity<?> response = service.login(attempted);
+        User existingUser = new User();
+        existingUser.setEmail("mark@example.com");
+        existingUser.setPassword("correctPassword");
+
+        when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(existingUser));
+
+        ResponseEntity<?> response = service.login(user);
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
         assertEquals("Invalid credentials", response.getBody());
@@ -69,10 +79,11 @@ class UserServiceTest {
     @Test
     void getUserReturnsUserWhenFound() {
         User user = new User();
-        user.setId(7L);
-        when(repository.findById(7L)).thenReturn(Optional.of(user));
+        user.setId(5L);
 
-        ResponseEntity<?> response = service.getUser(7L);
+        when(repository.findById(5L)).thenReturn(Optional.of(user));
+
+        ResponseEntity<?> response = service.getUser(5L);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertSame(user, response.getBody());
@@ -86,17 +97,5 @@ class UserServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertNull(response.getBody());
-    }
-
-    @Test
-    void getAllUsersReturnsRepositoryList() {
-        List<User> users = List.of(new User(), new User());
-        when(repository.findAll()).thenReturn(users);
-
-        ResponseEntity<?> response = service.getAllUsers();
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertSame(users, response.getBody());
-        verify(repository).findAll();
     }
 }

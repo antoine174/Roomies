@@ -38,13 +38,4 @@ class UserControllerTest {
         assertSame(expected, controller.getUser(12L));
         verify(service).getUser(12L);
     }
-
-    @Test
-    void getAllUsersDelegatesToService() {
-        ResponseEntity<?> expected = ResponseEntity.ok().build();
-        doReturn(expected).when(service).getAllUsers();
-
-        assertSame(expected, controller.getAllUsers());
-        verify(service).getAllUsers();
-    }
 }
