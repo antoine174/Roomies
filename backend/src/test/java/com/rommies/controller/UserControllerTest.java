@@ -1,5 +1,6 @@
 package com.rommies.controller;
 
+import com.rommies.dto.AuthenticationDto;
 import com.rommies.entity.User;
 import com.rommies.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,12 +23,40 @@ class UserControllerTest {
 
     @Test
     void loginDelegatesToService() {
-        User user = new User();
-        ResponseEntity<?> expected = ResponseEntity.ok(user);
-        doReturn(expected).when(service).login(user);
+        AuthenticationDto dto = new AuthenticationDto("user@example.com", "uid_123");
+        ResponseEntity<?> expected = ResponseEntity.ok().build();
+        doReturn(expected).when(service).login(dto);
 
-        assertSame(expected, controller.login(user));
-        verify(service).login(user);
+        assertSame(expected, controller.login(dto));
+        verify(service).login(dto);
+    }
+
+    @Test
+    void loginPassesNullPrincipalToServiceWhenNotAuthenticated() {
+        ResponseEntity<?> expected = ResponseEntity.notFound().build();
+        doReturn(expected).when(service).login(null);
+
+        assertSame(expected, controller.login(null));
+        verify(service).login(null);
+    }
+
+    @Test
+    void signupDelegatesToService() {
+        AuthenticationDto dto = new AuthenticationDto("new@example.com", "uid_new");
+        ResponseEntity<?> expected = ResponseEntity.ok(new User());
+        doReturn(expected).when(service).signup(dto);
+
+        assertSame(expected, controller.signup(dto));
+        verify(service).signup(dto);
+    }
+
+    @Test
+    void signupPassesNullPrincipalToServiceWhenNotAuthenticated() {
+        ResponseEntity<?> expected = ResponseEntity.status(409).build();
+        doReturn(expected).when(service).signup(null);
+
+        assertSame(expected, controller.signup(null));
+        verify(service).signup(null);
     }
 
     @Test

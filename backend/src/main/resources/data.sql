@@ -17,9 +17,9 @@ CREATE TABLE location (
 );
 
 CREATE TABLE users (
-                       user_id INT PRIMARY KEY,
+                       user_id SERIAL PRIMARY KEY,
+                       firebase_uid VARCHAR(128) NOT NULL UNIQUE,
                        username VARCHAR(255) NOT NULL,
-                       password VARCHAR(255) NOT NULL,
                        email VARCHAR(255) NOT NULL UNIQUE,
                        role VARCHAR(50) NOT NULL,
                        profile_pic VARCHAR(255),
@@ -73,10 +73,10 @@ INSERT INTO location (location_id, longitude, latitude) VALUES
                                                             (2, '31.2357', '30.0444')
 ON CONFLICT (location_id) DO NOTHING;
 
-INSERT INTO users (user_id, username, password, email, role, profile_pic, phone_number) VALUES
-                                                                                            (1, 'sys_admin', '$2a$10$hashedAdminPass', 'admin@rommies.com', 'ADMIN', 'https://rommies.app/pics/admin.jpg', '+201111111111'),
-                                                                                            (2, 'philopater_lister', '$2a$10$hashedListerPass', 'host@rommies.com', 'LISTER', 'https://rommies.app/pics/user2.jpg', '+201147608699'),
-                                                                                            (3, 'student_seeker', '$2a$10$hashedSeekerPass', 'student@rommies.com', 'SEEKER', 'https://rommies.app/pics/user3.jpg', '+201000000000')
+INSERT INTO users (user_id, firebase_uid, username, email, role, profile_pic, phone_number) VALUES
+                                                                                                (1, 'firebase_uid_admin_1', 'sys_admin', 'admin@rommies.com', 'ADMIN', 'https://rommies.app/pics/admin.jpg', '+201111111111'),
+                                                                                                (2, 'firebase_uid_lister_2', 'philopater_lister', 'host@rommies.com', 'LISTER', 'https://rommies.app/pics/user2.jpg', '+201147608699'),
+                                                                                                (3, 'firebase_uid_seeker_3', 'student_seeker', 'student@rommies.com', 'SEEKER', 'https://rommies.app/pics/user3.jpg', '+201000000000')
 ON CONFLICT (user_id) DO NOTHING;
 
 INSERT INTO admin (user_id) VALUES
@@ -100,3 +100,10 @@ INSERT INTO listing (
              2, 2, 0, 1, 1
          )
 ON CONFLICT (list_id) DO NOTHING;
+
+-- changeset team:2
+SELECT setval(
+    pg_get_serial_sequence('users', 'user_id'),
+    COALESCE((SELECT MAX(user_id) FROM users), 1),
+    EXISTS (SELECT 1 FROM users)
+);
