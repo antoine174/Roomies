@@ -71,11 +71,12 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        } catch (FirebaseAuthException e) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("Invalid or expired Firebase token");
-            return;
-        }
+        } catch (Exception e) { 
+    e.printStackTrace();
+    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    response.getWriter().write("Firebase error: " + e.getMessage());
+    return;
+}
         filterChain.doFilter(request, response);
     }
 }
