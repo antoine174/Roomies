@@ -1,7 +1,8 @@
 package com.rommies.controller;
 
-import com.rommies.entity.Habits;
+import com.rommies.dto.CreateHabitDto;
 import com.rommies.service.HabitService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,14 +36,13 @@ public class HabitController {
         return habitService.getHabitByCategory(category);
     }
 
- 
     @GetMapping("/habitbyname/{name}")
     public ResponseEntity<?> getHabitByName(@PathVariable String name) {
         return habitService.getHabitByName(name);
     }
 
     @PostMapping
-    public ResponseEntity<?> createHabit(@RequestBody Habits habit) {
-        return habitService.createHabit(habit);
+    public ResponseEntity<?> createHabit(@Valid @RequestBody CreateHabitDto habitDto) {
+        return habitService.createHabit(habitDto);
     }
 }
