@@ -100,3 +100,10 @@ INSERT INTO listing (
              2, 2, 0, 1, 1
          )
 ON CONFLICT (list_id) DO NOTHING;
+
+-- changeset team:2
+SELECT setval(
+    pg_get_serial_sequence('users', 'user_id'),
+    COALESCE((SELECT MAX(user_id) FROM users), 1),
+    EXISTS (SELECT 1 FROM users)
+);
