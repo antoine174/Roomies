@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuthException;
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
+import com.rommies.enums.Role;
 import com.rommies.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

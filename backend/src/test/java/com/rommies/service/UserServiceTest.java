@@ -1,13 +1,15 @@
 package com.rommies.service;
 
+import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
+import com.rommies.enums.Role;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,39 +27,88 @@ class UserServiceTest {
     }
 
     @Test
-    void loginReturnsUserForValidCredentials() {
-        User user = new User();
-        user.setEmail("mark@example.com");
-        when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(user));
+    void loginReturnsUserResponseWhenFirebaseUidExists() {
+        User user = new User(1L, "uid_abc", "mark", "mark@example.com", Role.SEEKER, null, null);
+        when(repository.findByFirebaseUid("uid_abc")).thenReturn(Optional.of(user));
 
-        ResponseEntity<?> response = service.login(user);
+        ResponseEntity<?> response = service.login(new AuthenticationDto("mark@example.com", "uid_abc"));
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertSame(user, response.getBody());
+        UserResponseDto body = (UserResponseDto) response.getBody();
+        assertNotNull(body);
+        assertEquals("mark", body.getUsername());
+        assertEquals("mark@example.com", body.getEmail());
+        assertEquals(Role.SEEKER, body.getRole());
     }
 
     @Test
-    void loginReturnsUnauthorizedWhenEmailDoesNotExist() {
-        User user = new User();
-        user.setEmail("missing@example.com");
-        when(repository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+    void loginReturnsNotFoundWhenFirebaseUidDoesNotExist() {
+        when(repository.findByFirebaseUid("uid_unknown")).thenReturn(Optional.empty());
 
-        ResponseEntity<?> response = service.login(user);
+        ResponseEntity<?> response = service.login(new AuthenticationDto("nobody@example.com", "uid_unknown"));
 
-        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
-        assertEquals("Invalid credentials", response.getBody());
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("User not found", response.getBody());
     }
 
     @Test
-    void getUserReturnsUserWhenFound() {
-        User user = new User();
-        user.setId(7L);
+    void signupCreatesAndReturnsNewUserWhenFirebaseUidIsNew() {
+        when(repository.findByFirebaseUid("uid_new")).thenReturn(Optional.empty());
+        User savedUser = new User(2L, "uid_new", "jane", "jane@example.com", Role.SEEKER, null, null);
+        when(repository.save(any(User.class))).thenReturn(savedUser);
+
+        ResponseEntity<?> response = service.signup(new AuthenticationDto("jane@example.com", "uid_new"));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        User body = (User) response.getBody();
+        assertNotNull(body);
+        assertEquals("uid_new", body.getFirebaseUid());
+        verify(repository).save(any(User.class));
+    }
+
+    @Test
+    void signupReturnsConflictWhenUserAlreadyExists() {
+        User existing = new User(3L, "uid_existing", "admin", "admin@example.com", Role.ADMIN, null, null);
+        when(repository.findByFirebaseUid("uid_existing")).thenReturn(Optional.of(existing));
+
+        ResponseEntity<?> response = service.signup(new AuthenticationDto("admin@example.com", "uid_existing"));
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertEquals("Account already exists. Please sign in instead.", response.getBody());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void signupSetsUsernameToEmailLocalPart() {
+        when(repository.findByFirebaseUid("uid_x")).thenReturn(Optional.empty());
+        when(repository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.signup(new AuthenticationDto("hello@rommies.com", "uid_x"));
+
+        verify(repository).save(argThat(u -> "hello".equals(u.getUsername())));
+    }
+
+    @Test
+    void signupSetsRoleToSeeker() {
+        when(repository.findByFirebaseUid("uid_y")).thenReturn(Optional.empty());
+        when(repository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.signup(new AuthenticationDto("test@rommies.com", "uid_y"));
+
+        verify(repository).save(argThat(u -> Role.SEEKER == u.getRole()));
+    }
+
+    @Test
+    void getUserReturnsUserResponseWhenFound() {
+        User user = new User(7L, "uid_7", "alice", "alice@example.com", Role.LISTER, null, null);
         when(repository.findById(7L)).thenReturn(Optional.of(user));
 
         ResponseEntity<?> response = service.getUser(7L);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertSame(user, response.getBody());
+        UserResponseDto body = (UserResponseDto) response.getBody();
+        assertNotNull(body);
+        assertEquals("alice", body.getUsername());
     }
 
     @Test
@@ -67,6 +118,6 @@ class UserServiceTest {
         ResponseEntity<?> response = service.getUser(99L);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNull(response.getBody());
+        assertEquals("User not found", response.getBody());
     }
 }
