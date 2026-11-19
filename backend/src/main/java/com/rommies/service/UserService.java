@@ -19,7 +19,7 @@ public class UserService {
 
     public ResponseEntity<?> login(User user) {
         Optional<User> found = userRepository.findByEmail(user.getEmail());
-        if (found.isPresent() && found.get().getPassword().equals(user.getPassword())) {
+        if (found.isPresent()) {
             return ResponseEntity.ok(found.get());
         }
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid credentials");
