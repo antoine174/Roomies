@@ -32,6 +32,21 @@ public class UserService {
         }
     }
 
+    public ResponseEntity<?> signup(AuthenticationDto authenticationDto) {
+        if (userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).isPresent()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("Account already exists. Please sign in instead.");
+        }
+
+        User newUser = new User();
+        newUser.setFirebaseUid(authenticationDto.getFirebaseUid());
+        newUser.setEmail(authenticationDto.getEmail());
+        newUser.setUsername(authenticationDto.getEmail().split("@")[0]);
+        newUser.setRole(Role.SEEKER);
+
+        return ResponseEntity.ok(userRepository.save(newUser));
+    }
+
     public ResponseEntity<?> getUser(Long id) {
         User user = userRepository.findById(id).orElse(null);
 
