@@ -7,6 +7,7 @@ import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
 import com.rommies.enums.Role;
 import com.rommies.repository.UserRepository;
+import com.rommies.enums.Role;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
