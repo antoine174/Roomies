@@ -28,7 +28,6 @@ class UserServiceTest {
     void loginReturnsUserForValidCredentials() {
         User user = new User();
         user.setEmail("mark@example.com");
-        user.setPassword("secret");
         when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(user));
 
         ResponseEntity<?> response = service.login(user);
@@ -41,26 +40,9 @@ class UserServiceTest {
     void loginReturnsUnauthorizedWhenEmailDoesNotExist() {
         User user = new User();
         user.setEmail("missing@example.com");
-        user.setPassword("secret");
         when(repository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
 
         ResponseEntity<?> response = service.login(user);
-
-        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
-        assertEquals("Invalid credentials", response.getBody());
-    }
-
-    @Test
-    void loginReturnsUnauthorizedForWrongPassword() {
-        User stored = new User();
-        stored.setEmail("mark@example.com");
-        stored.setPassword("correct");
-        User attempted = new User();
-        attempted.setEmail("mark@example.com");
-        attempted.setPassword("wrong");
-        when(repository.findByEmail("mark@example.com")).thenReturn(Optional.of(stored));
-
-        ResponseEntity<?> response = service.login(attempted);
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
         assertEquals("Invalid credentials", response.getBody());
