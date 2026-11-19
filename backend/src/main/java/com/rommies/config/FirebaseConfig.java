@@ -15,11 +15,12 @@ public class FirebaseConfig {
   @PostConstruct
   public void initialize() throws IOException {
     if (FirebaseApp.getApps().isEmpty()) {
-      InputStream serviceAccount = new ClassPathResource("serviceAccountKey.json").getInputStream();
-      FirebaseOptions options = FirebaseOptions.builder()
-              .setCredentials(GoogleCredentials.fromStream(serviceAccount))
-              .build();
-      FirebaseApp.initializeApp(options);
+      try (InputStream serviceAccount = new ClassPathResource("serviceAccountKey.json").getInputStream()) {
+        FirebaseOptions options = FirebaseOptions.builder()
+                .setCredentials(GoogleCredentials.fromStream(serviceAccount))
+                .build();
+        FirebaseApp.initializeApp(options);
+      }
     }
   }
 }

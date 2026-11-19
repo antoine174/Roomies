@@ -27,6 +27,15 @@ import java.util.List;
 public class FirebaseAuthFilter extends OncePerRequestFilter {
 
     private final UserRepository userRepository;
+    private static final List<String> SENSITIVE_PATH_PREFIXES = List.of(
+        "/admin",
+        "/users/delete"
+    );
+
+    private boolean isSensitiveEndpoint(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return SENSITIVE_PATH_PREFIXES.stream().anyMatch(path::startsWith);
+    }
     @Override
     protected void doFilterInternal(
         HttpServletRequest request,
@@ -44,7 +53,8 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
         String idToken = authHeader.substring(7);
 
         try {
-            FirebaseToken decodedToken = FirebaseAuth.getInstance().verifyIdToken(idToken, true);
+            boolean checkRevoked = isSensitiveEndpoint(request);
+            FirebaseToken decodedToken = FirebaseAuth.getInstance().verifyIdToken(idToken, checkRevoked);
             AuthenticationDto principal = new AuthenticationDto(
                 decodedToken.getEmail(),
                 decodedToken.getUid()
