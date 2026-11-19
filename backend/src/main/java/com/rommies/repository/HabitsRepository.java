@@ -10,6 +10,5 @@ import java.util.Optional;
 @Repository
 public interface HabitsRepository extends JpaRepository<Habits, Long> {
     Optional<Habits> findByName(String name);
-    List<Habits> findByCategoryIgnoreCase(String category);
-    List<Habits> findByCategory(String category);
+    List<Habits> findByCategories_NameIgnoreCase(String category);
 }

@@ -1,8 +1,14 @@
+export interface Category {
+  categoryId: number
+  name: string
+}
+
 export interface Habit {
   id: number
   name: string
   description: string
-  category: string
+  category?: string
+  categories?: Category[]
 }
 
 export interface User {

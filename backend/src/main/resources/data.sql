@@ -106,9 +106,7 @@ ON CONFLICT (list_id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS habits (
     habit_id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
-    description TEXT NOT NULL,
-    category VARCHAR(100) NOT NULL
-);
+    description TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS user_habits (
     user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -116,15 +114,52 @@ CREATE TABLE IF NOT EXISTS user_habits (
     PRIMARY KEY (user_id, habit_id)
 );
 
-INSERT INTO habits (name, description, category) VALUES
-    ('Early Bird', 'Prefers waking up early in the morning', 'personal'),
-    ('Night Owl', 'Stays active late into the night', 'personal'),
-    ('Non-smoker', 'Does not smoke indoors or outdoors', 'personal'),
-    ('Quiet Studying', 'Prefers a quiet environment for studying and working', 'personal'),
-    ('Clean & Organized', 'Consistently keeps common areas tidy and clean', 'personal'),
-    ('Pet Friendly', 'Loves animals and comfortable living with pets', 'personal'),
-    ('Daily Prayers', 'Practices daily prayers and quiet reflection', 'religous'),
-    ('Halal / Kosher Food', 'Follows religious dietary restrictions', 'religous'),
-    ('Quiet Hours for Worship', 'Respects quiet times during prayer/worship', 'religous'),
-    ('Fasting Observer', 'Observes religious fasting traditions', 'religous')
+CREATE TABLE IF NOT EXISTS categories (
+    category_id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS habit_categories (
+    category_id INT NOT NULL REFERENCES categories(category_id) ON DELETE CASCADE,
+    habit_id INT NOT NULL REFERENCES habits(habit_id) ON DELETE CASCADE,
+    PRIMARY KEY (category_id, habit_id)
+);
+
+
+INSERT INTO categories (name) VALUES
+    ('personal'),
+    ('religious')
 ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO habits (name, description) VALUES
+    ('Early Bird', 'Prefers waking up early in the morning'),
+    ('Night Owl', 'Stays active late into the night'),
+    ('Non-smoker', 'Does not smoke indoors or outdoors'),
+    ('Quiet Studying', 'Prefers a quiet environment for studying and working'),
+    ('Clean & Organized', 'Consistently keeps common areas tidy and clean'),
+    ('Pet Friendly', 'Loves animals and comfortable living with pets'),
+    ('Daily Prayers', 'Practices daily prayers and quiet reflection'),
+    ('Halal / Kosher Food', 'Follows religious dietary restrictions'),
+    ('Quiet Hours for Worship', 'Respects quiet times during prayer/worship'),
+    ('Fasting Observer', 'Observes religious fasting traditions')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO habit_categories (category_id, habit_id)
+SELECT c.category_id, h.habit_id
+FROM habits h
+JOIN categories c ON c.name = CASE
+    WHEN h.name IN (
+        'Early Bird',
+        'Night Owl',
+        'Non-smoker',
+        'Quiet Studying',
+        'Clean & Organized',
+        'Pet Friendly'
+    ) THEN 'personal'
+    WHEN h.name IN (
+        'Daily Prayers',
+        'Halal / Kosher Food',
+        'Quiet Hours for Worship',
+        'Fasting Observer'
+    ) THEN 'religious'
+END
+ON CONFLICT (category_id, habit_id) DO NOTHING;

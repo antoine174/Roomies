@@ -30,7 +30,7 @@ public class HabitService {
     }
 
     public ResponseEntity<?> getHabitByCategory(String category) {
-        return ResponseEntity.ok(habitsRepository.findByCategoryIgnoreCase(category));
+        return ResponseEntity.ok(habitsRepository.findByCategories_NameIgnoreCase(category));
     }
 
     public ResponseEntity<?> getAllHabits() {

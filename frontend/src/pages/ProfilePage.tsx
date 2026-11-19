@@ -71,17 +71,19 @@ export default function ProfilePage({ user, onLogout, onUpdateUser }: Props) {
   }
 
   // Group habits by category
-  const personalHabits = allHabits.filter(
-    h => h.category.toLowerCase() === 'personal'
-  )
+  function hasCategory(h: Habit, name: string): boolean {
+    const target = name.toLowerCase()
+    if (h.category && h.category.toLowerCase() === target) return true
+    if (h.categories && h.categories.some(c => c.name.toLowerCase() === target)) return true
+    return false
+  }
+
+  const personalHabits = allHabits.filter(h => hasCategory(h, 'personal'))
   const religiousHabits = allHabits.filter(
-    h => h.category.toLowerCase() === 'religous' || h.category.toLowerCase() === 'religious'
+    h => hasCategory(h, 'religious') || hasCategory(h, 'religous')
   )
   const otherHabits = allHabits.filter(
-    h =>
-      h.category.toLowerCase() !== 'personal' &&
-      h.category.toLowerCase() !== 'religous' &&
-      h.category.toLowerCase() !== 'religious'
+    h => !hasCategory(h, 'personal') && !hasCategory(h, 'religious') && !hasCategory(h, 'religous')
   )
 
   return (
