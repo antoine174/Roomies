@@ -45,8 +45,14 @@ public class UserService {
         newUser.setEmail(authenticationDto.getEmail());
         newUser.setUsername(authenticationDto.getEmail().split("@")[0]);
         newUser.setRole(Role.SEEKER);
-
-        return ResponseEntity.ok(userRepository.save(newUser));
+        userRepository.save(newUser);  
+        User savedUser = userRepository.save(newUser);
+        UserResponseDto userResponse = new UserResponseDto(
+                savedUser.getUsername(),
+                savedUser.getEmail(),
+                savedUser.getRole()
+        );
+        return ResponseEntity.ok(userResponse);
     }
 
     public ResponseEntity<?> getUser(Long id) {
