@@ -1,5 +1,9 @@
 package com.rommies.service;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
+import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
 import com.rommies.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -17,17 +21,25 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
-    public ResponseEntity<?> login(User user) {
-        Optional<User> found = userRepository.findByEmail(user.getEmail());
-        if (found.isPresent()) {
-            return ResponseEntity.ok(found.get());
+    public ResponseEntity<?> login(AuthenticationDto authenticationDto) {
+        User user = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).orElse(null);
+
+        if (user != null) {
+            UserResponseDto userResponse = new UserResponseDto( user.getUsername(), user.getEmail(), user.getRole());
+            return ResponseEntity.ok(userResponse);
+        } else {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
         }
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid credentials");
     }
 
     public ResponseEntity<?> getUser(Long id) {
-        return userRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        User user = userRepository.findById(id).orElse(null);
+
+        if (user != null) {
+            UserResponseDto userResponse = new UserResponseDto( user.getUsername(), user.getEmail(), user.getRole());
+            return ResponseEntity.ok(userResponse);
+        } else {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
+        }
     }
 }
