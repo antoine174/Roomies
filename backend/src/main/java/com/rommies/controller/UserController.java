@@ -22,6 +22,11 @@ public class UserController {
         return userService.login(authenticationDto);
     }
 
+    @PostMapping("/signup")
+    public ResponseEntity<?> signup(@AuthenticationPrincipal AuthenticationDto authenticationDto) {
+        return userService.signup(authenticationDto);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> getUser(@PathVariable Long id) {
         return userService.getUser(id);
