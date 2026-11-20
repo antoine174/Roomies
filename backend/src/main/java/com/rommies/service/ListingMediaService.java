@@ -2,7 +2,6 @@ package com.rommies.service;
 
 import java.util.Map;
 import java.util.HashMap;
-import java.util.UUID;
 import com.cloudinary.Cloudinary;
 import com.rommies.dto.UploadSignature;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +26,7 @@ public class ListingMediaService {
         this.apiSecret = apiSecret;
     }
 
-    public UploadSignature createSignature(UUID listingId, String username) {
+    public UploadSignature createSignature(Long listingId, String username) {
         listingService.assertOwner(listingId, username);
 
         long timestamp = System.currentTimeMillis() / 1000L; // Current time in seconds
