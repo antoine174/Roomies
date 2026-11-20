@@ -51,18 +51,19 @@ CREATE TABLE listing (
                          governate_id INT REFERENCES governate(governate_id)
 );
 
-CREATE TABLE listing_media(
-    media_id INT PRIMARY KEY,
-    list_id INT REFERENCES listing(list_id) ON DELETE CASCADE,
-    type TEXT NOT NULL,
-    object_key TEXT NOT NULL,
-    thumbnail_key TEXT,
-    mime_type TEXT,
-    size_bytes BIGINT,
-    position SMALLINT NOT NULL DEFAULT 0,
-    is_cover BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
+CREATE TABLE listing_media (
+  media_id      BIGSERIAL PRIMARY KEY,
+  listing_id    BIGINT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
+  public_id     VARCHAR(255) NOT NULL UNIQUE,
+  resource_type VARCHAR(10) NOT NULL CHECK (resource_type IN ('image','video')),
+  format        VARCHAR(10),
+  bytes         BIGINT,
+  position      SMALLINT NOT NULL DEFAULT 0,
+  is_cover      BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_media_listing ON listing_media (listing_id, position);
+CREATE UNIQUE INDEX one_cover_per_listing ON listing_media (listing_id) WHERE is_cover;
 
 -- ==========================================
 -- 2. INSERT DATA (THE SEED)
