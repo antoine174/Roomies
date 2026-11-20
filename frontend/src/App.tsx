@@ -1,37 +1,33 @@
-import { useState } from 'react'
-import { type User } from './api'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider } from './AuthContext'
+import ProtectedRoute from './ProtectedRoute'
 import LoginPage from './pages/LoginPage'
+import SignUpPage from './pages/SignUpPage'
 import ProfilePage from './pages/ProfilePage'
 
-type Page = 'login' | 'profile'
-
 export default function App() {
-  const [page, setPage] = useState<Page>('login')
-  const [user, setUser] = useState<User | null>(null)
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          {/* Public routes */}
+          <Route path="/login"  element={<LoginPage />} />
+          <Route path="/signup" element={<SignUpPage />} />
 
-  function handleLogin(loggedInUser: User) {
-    setUser(loggedInUser)
-    setPage('profile')
-  }
+          {/* Protected homepage — redirects to /login if not authenticated */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
 
-  function handleLogout() {
-    setUser(null)
-    setPage('login')
-  }
-
-  function handleUpdateUser(updatedUser: User) {
-    setUser(updatedUser)
-  }
-
-  if (page === 'profile' && user) {
-    return (
-      <ProfilePage
-        user={user}
-        onLogout={handleLogout}
-        onUpdateUser={handleUpdateUser}
-      />
-    )
-  }
-
-  return <LoginPage onLogin={handleLogin} />
+          {/* Catch-all → login */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  )
 }
