@@ -7,21 +7,16 @@ CREATE TABLE governate (
                            governate_name VARCHAR(255) NOT NULL
 );
 
-CREATE TABLE location (
-                          location_id SERIAL PRIMARY KEY,
-                          longitude VARCHAR(50),
-                          latitude VARCHAR(50)
-);
 
 CREATE TABLE area (
-                        area_id SERIAL PRIMARY KEY,
+                        area_id BIGSERIAL PRIMARY KEY,
                         area_name VARCHAR(100) NOT NULL,
                         governate_id INT NOT NULL REFERENCES governate(governate_id),
                         UNIQUE (governate_id, area_name)
 );
 
 CREATE TABLE users (
-                       user_id SERIAL PRIMARY KEY,
+                       user_id BIGSERIAL PRIMARY KEY,
                        firebase_uid VARCHAR(128) NOT NULL UNIQUE,
                        username VARCHAR(255) NOT NULL,
                        email VARCHAR(255) NOT NULL UNIQUE,
@@ -48,27 +43,30 @@ CREATE TABLE seeker (
 );
 
 CREATE TABLE listing (
-                         list_id SERIAL PRIMARY KEY,
+                         list_id BIGSERIAL PRIMARY KEY,
                          title VARCHAR(255) NOT NULL,
+                         longitude NUMERIC(9,6) NOT NULL,
+                         latitude NUMERIC(9,6) NOT NULL,
                          rental_terms TEXT,
-                         location VARCHAR(255),
-                         list_user_id INT REFERENCES lister(user_id) ON DELETE CASCADE,
-                         available_spots INT,
+                         address_details VARCHAR(255),
+                         list_user_id INT NOT NULL REFERENCES lister(user_id) ON DELETE CASCADE,
                          count_flags INT DEFAULT 0,
-                         location_id INT REFERENCES location(location_id),
-                         governate_id INT REFERENCES governate(governate_id),
                          area_id INT REFERENCES area(area_id),
                          price NUMERIC(10,2) NOT NULL DEFAULT 0,
-                         capacity INT NOT NULL DEFAULT 1,
+                         capacity INT NOT NULL CHECK (capacity > 0),
+                         beds INT,
+                         available_spots INT NOT NULL CHECK (available_spots BETWEEN 0 AND capacity),
                          available_from DATE,
                          type VARCHAR(30) NOT NULL DEFAULT 'SHARED_ROOM'
                              CHECK (type IN ('SHARED_ROOM','PRIVATE_ROOM','APARTMENT')),
                          gender_restriction VARCHAR(10) NOT NULL DEFAULT 'ANY'
-                             CHECK (gender_restriction IN ('MALE','FEMALE','ANY'))
+                             CHECK (gender_restriction IN ('MALE','FEMALE','ANY')),
+                         status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+                             CHECK (status IN ('APPROVED','PENDING','DECLINED'))
 );
 
 CREATE TABLE listing_media(
-                        media_id SERIAL PRIMARY KEY,
+                        media_id BIGSERIAL PRIMARY KEY,
                         list_id INT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
                         resource_type VARCHAR(20) NOT NULL,
                         public_id TEXT NOT NULL UNIQUE,
@@ -98,19 +96,13 @@ INSERT INTO area (area_name, governate_id) VALUES
     ('Camp Caesar', 1), ('Smouha', 1), ('Sidi Gaber', 1), ('Miami', 1),
     ('Nasr City', 2), ('Maadi', 2), ('Heliopolis', 2);
 
-INSERT INTO location (location_id, longitude, latitude) VALUES
-                                                            (1, '29.9187', '31.2001'),
-                                                            (2, '31.2357', '30.0444')
-ON CONFLICT (location_id) DO NOTHING;
-SELECT setval(pg_get_serial_sequence('location', 'location_id'),
-              (SELECT MAX(location_id) FROM location));
-
-
 INSERT INTO users (user_id, firebase_uid, username, email, role, profile_pic, phone_number) VALUES
                                                                                                 (1, 'firebase_uid_admin_1', 'sys_admin', 'admin@rommies.com', 'ADMIN', 'https://rommies.app/pics/admin.jpg', '+201111111111'),
                                                                                                 (2, 'firebase_uid_lister_2', 'philopater_lister', 'host@rommies.com', 'LISTER', 'https://rommies.app/pics/user2.jpg', '+201147608699'),
                                                                                                 (3, 'firebase_uid_seeker_3', 'student_seeker', 'student@rommies.com', 'SEEKER', 'https://rommies.app/pics/user3.jpg', '+201000000000')
 ON CONFLICT (user_id) DO NOTHING;
+SELECT setval(pg_get_serial_sequence('users', 'user_id'),
+              (SELECT MAX(user_id) FROM users));
 
 INSERT INTO admin (user_id) VALUES
     (1)
@@ -124,26 +116,24 @@ INSERT INTO seeker (user_id, count_flags, lifestyle_habits) VALUES
     (3, 0, ARRAY['Non-smoker', 'Early bird', 'Quiet studying'])
 ON CONFLICT (user_id) DO NOTHING;
 
-
 INSERT INTO listing (
-    list_id, title, rental_terms, location, list_user_id, available_spots, count_flags,
-    location_id, governate_id, area_id, price, capacity, available_from, type,
-    gender_restriction
+    list_id, title, longitude, latitude, rental_terms, address_details, list_user_id,
+    available_spots, count_flags, area_id, price, capacity, beds, available_from, type,
+    gender_restriction, status
 ) VALUES
-(1, 'Shared room near Engineering Faculty',
+(1, 'Shared room near Engineering Faculty', 29.9187, 31.2001,
     'Minimum stay 6 months. One month deposit. Utilities included. No smoking.',
     'Camp Caesar, 3 Blocks from Engineering Faculty',
-    2, 2, 0, 1, 1, 1, 2500, 2, '2026-12-01', 'SHARED_ROOM', 'ANY'),
-(2, 'Private room in Smouha',
+    2, 2, 0, 1, 2500, 2, 2, '2026-12-01', 'SHARED_ROOM', 'ANY', 'APPROVED'),
+(2, 'Private room in Smouha', 29.9400, 31.2150,
     'Minimum stay 3 months. Quiet hours after 10 pm.',
     'Smouha, second floor, near the tram',
-    2, 1, 0, 1, 1, 2, 3800, 1, '2026-12-15', 'PRIVATE_ROOM', 'FEMALE'),
-(3, 'Full apartment in Nasr City',
+    2, 1, 0, 2, 3800, 1, 1, '2026-12-15', 'PRIVATE_ROOM', 'FEMALE', 'APPROVED'),
+(3, 'Full apartment in Nasr City', 31.3300, 30.0561,
     'Yearly contract. Two months deposit.',
     'Nasr City, near the metro',
-    2, 0, 0, 2, 2, 5, 6500, 3, '2027-01-01', 'APARTMENT', 'MALE')
+    2, 0, 0, 5, 6500, 3, 3, '2027-01-01', 'APARTMENT', 'MALE', 'APPROVED')
 ON CONFLICT (list_id) DO NOTHING;
-
 SELECT setval(pg_get_serial_sequence('listing', 'list_id'),
               (SELECT MAX(list_id) FROM listing));
 
