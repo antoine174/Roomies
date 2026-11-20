@@ -22,6 +22,8 @@ public class ListingMedia {
     @Column(name = "list_id")
     private Long listId;
 
+    private Short position;         // the display order of a listing’s photos
+
     @Column(name = "public_id")
     private String publicId;
 
