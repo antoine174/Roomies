@@ -3,6 +3,7 @@ package com.rommies.service;
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
+import com.rommies.repository.HabitsRepository;
 import com.rommies.enums.Role;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,12 +19,14 @@ import static org.mockito.Mockito.*;
 class UserServiceTest {
 
     private UserRepository repository;
+    private HabitsRepository habitsRepository;
     private UserService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(UserRepository.class);
-        service = new UserService(repository);
+        habitsRepository = mock(HabitsRepository.class);
+        service = new UserService(repository, habitsRepository);
     }
 
     @Test
@@ -103,7 +106,7 @@ class UserServiceTest {
         User user = new User(7L, "uid_7", "alice", "alice@example.com", Role.LISTER, null, null);
         when(repository.findById(7L)).thenReturn(Optional.of(user));
 
-        ResponseEntity<?> response = service.getUser(7L);
+        ResponseEntity<?> response = service.getUser(5L);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         UserResponseDto body = (UserResponseDto) response.getBody();

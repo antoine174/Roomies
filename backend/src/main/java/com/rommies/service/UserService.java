@@ -1,5 +1,8 @@
 package com.rommies.service;
 
+import com.rommies.entity.Habits;
+import com.rommies.entity.User;
+import com.rommies.repository.HabitsRepository;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.rommies.dto.AuthenticationDto;
@@ -12,15 +15,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
+    private final HabitsRepository habitsRepository;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, HabitsRepository habitsRepository) {
         this.userRepository = userRepository;
+        this.habitsRepository = habitsRepository;
     }
 
     public ResponseEntity<?> login(AuthenticationDto authenticationDto) {
@@ -55,6 +61,22 @@ public class UserService {
         return ResponseEntity.ok(userResponse);
     }
 
+    public ResponseEntity<?> getUserHabits(Long id) {
+        return userRepository.findById(id)
+                .map(user -> ResponseEntity.ok(user.getHabits()))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    public ResponseEntity<?> updateUserHabits(Long userId, List<Long> habitIds) {
+        Optional<User> userOpt = userRepository.findById(userId);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        User user = userOpt.get();
+        List<Habits> selected = habitsRepository.findAllById(habitIds);
+        user.setHabits(selected);
+        User saved = userRepository.save(user);
+        return ResponseEntity.ok(saved);
     public ResponseEntity<?> getUser(Long id) {
         User user = userRepository.findById(id).orElse(null);
 

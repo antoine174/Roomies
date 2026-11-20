@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/users")
 public class UserController {
@@ -32,5 +34,14 @@ public class UserController {
         return userService.getUser(id);
     }
 
+    @GetMapping("/{id}/habits")
+    public ResponseEntity<?> getUserHabits(@PathVariable Long id) {
+        return userService.getUserHabits(id);
+    }
+
+    @PutMapping("/{id}/habits")
+    public ResponseEntity<?> updateUserHabits(@PathVariable Long id, @RequestBody List<Long> habitIds) {
+        return userService.updateUserHabits(id, habitIds);
+    }
   
 }

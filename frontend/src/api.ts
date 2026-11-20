@@ -1,4 +1,16 @@
-// Shared User type matching the backend UserResponseDto
+export interface Category {
+  categoryId: number
+  name: string
+}
+
+export interface Habit {
+  id: number
+  name: string
+  description: string
+  category?: string
+  categories?: Category[]
+}
+
 export interface User {
   id?:          number
   firebaseUid?: string
@@ -7,6 +19,7 @@ export interface User {
   role:         string
   profilePic?:  string
   phoneNumber?: string
+  habits?: Habit[]
 }
 
 const BASE = 'http://localhost:8080'
@@ -44,5 +57,21 @@ export async function loginUser(idToken: string): Promise<User> {
     const msg = await res.text().catch(() => '')
     throw new Error(msg || `Login failed (${res.status})`)
   }
+  return res.json()
+}
+
+export async function getAllHabits(): Promise<Habit[]> {
+  const res = await fetch(`${BASE}/habits`)
+  if (!res.ok) throw new Error('Failed to fetch habits')
+  return res.json()
+}
+
+export async function updateUserHabits(userId: number, habitIds: number[]): Promise<User> {
+  const res = await fetch(`${BASE}/users/${userId}/habits`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(habitIds),
+  })
+  if (!res.ok) throw new Error('Failed to update habits')
   return res.json()
 }

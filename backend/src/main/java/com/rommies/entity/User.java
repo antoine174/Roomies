@@ -1,5 +1,6 @@
 package com.rommies.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.rommies.enums.Role;
 
 import jakarta.persistence.*;
@@ -7,6 +8,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "users")
@@ -39,4 +43,24 @@ public class User {
 
     @Column(name = "phone_number")
     private String phoneNumber;
+
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(
+            name = "user_habits",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "habit_id")
+    )
+    @JsonIgnoreProperties("users")
+    private List<Habits> habits = new ArrayList<>();
+
+    public User(Long id, String username, String password, String email, String role, String profilePic, String phoneNumber) {
+        this.id = id;
+        this.username = username;
+        this.password = password;
+        this.email = email;
+        this.role = role;
+        this.profilePic = profilePic;
+        this.phoneNumber = phoneNumber;
+        this.habits = new ArrayList<>();
+    }
 }
