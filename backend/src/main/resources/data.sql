@@ -101,8 +101,14 @@ INSERT INTO listing (
          )
 ON CONFLICT (list_id) DO NOTHING;
 
-
 -- changeset team:2
+SELECT setval(
+    pg_get_serial_sequence('users', 'user_id'),
+    COALESCE((SELECT MAX(user_id) FROM users), 1),
+    EXISTS (SELECT 1 FROM users)
+);
+
+-- changeset team:3
 CREATE TABLE IF NOT EXISTS habits (
     habit_id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
@@ -163,9 +169,3 @@ JOIN categories c ON c.name = CASE
     ) THEN 'religious'
 END
 ON CONFLICT (category_id, habit_id) DO NOTHING;
--- changeset team:2
-SELECT setval(
-    pg_get_serial_sequence('users', 'user_id'),
-    COALESCE((SELECT MAX(user_id) FROM users), 1),
-    EXISTS (SELECT 1 FROM users)
-);

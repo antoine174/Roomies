@@ -53,10 +53,10 @@ public class User {
     @JsonIgnoreProperties("users")
     private List<Habits> habits = new ArrayList<>();
 
-    public User(Long id, String username, String password, String email, String role, String profilePic, String phoneNumber) {
+    public User(Long id, String firebaseUid, String username, String email, Role role, String profilePic, String phoneNumber) {
         this.id = id;
+        this.firebaseUid = firebaseUid;
         this.username = username;
-        this.password = password;
         this.email = email;
         this.role = role;
         this.profilePic = profilePic;

@@ -1,17 +1,9 @@
 import { useState, useEffect } from 'react'
-import { type User, type Habit, getAllHabits, updateUserHabits } from '../api'
-
-interface Props {
-  user: User
-  onLogout: () => void
-  onUpdateUser?: (updated: User) => void
-}
-
 import { useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase'
 import { useAuth } from '../AuthContext'
-import { type User } from '../api'
+import { type User, type Habit, getAllHabits, updateUserHabits } from '../api'
 
 function getInitials(name: string) {
   return name
@@ -22,10 +14,14 @@ function getInitials(name: string) {
     .slice(0, 2)
 }
 
-export default function ProfilePage({ user, onLogout, onUpdateUser }: Props) {
+export default function ProfilePage() {
+  const { user, setUser } = useAuth()
+  const navigate = useNavigate()
+  const u = user as User
+
   const [allHabits, setAllHabits] = useState<Habit[]>([])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(
-    new Set((user.habits || []).map(h => h.id))
+    new Set((u?.habits || []).map(h => h.id))
   )
   const [loadingHabits, setLoadingHabits] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -58,13 +54,12 @@ export default function ProfilePage({ user, onLogout, onUpdateUser }: Props) {
   }
 
   async function handleSaveHabits() {
+    if (!u?.id) return
     setSaving(true)
     setFeedback(null)
     try {
-      const updatedUser = await updateUserHabits(user.id, Array.from(selectedIds))
-      if (onUpdateUser) {
-        onUpdateUser(updatedUser)
-      }
+      const updatedUser = await updateUserHabits(u.id, Array.from(selectedIds))
+      setUser(updatedUser)
       setFeedback({ type: 'success', message: 'Lifestyle habits updated successfully!' })
     } catch (err: unknown) {
       setFeedback({
@@ -91,12 +86,6 @@ export default function ProfilePage({ user, onLogout, onUpdateUser }: Props) {
   const otherHabits = allHabits.filter(
     h => !hasCategory(h, 'personal') && !hasCategory(h, 'religious') && !hasCategory(h, 'religous')
   )
-
-export default function HomePage() {
-  const { user, setUser } = useAuth()
-  const navigate = useNavigate()
-
-  const u = user as User
 
   async function handleLogout() {
     await signOut(auth)

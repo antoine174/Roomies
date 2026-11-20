@@ -51,7 +51,6 @@ public class UserService {
         newUser.setEmail(authenticationDto.getEmail());
         newUser.setUsername(authenticationDto.getEmail().split("@")[0]);
         newUser.setRole(Role.SEEKER);
-        userRepository.save(newUser);  
         User savedUser = userRepository.save(newUser);
         UserResponseDto userResponse = new UserResponseDto(
                 savedUser.getUsername(),
@@ -77,6 +76,8 @@ public class UserService {
         user.setHabits(selected);
         User saved = userRepository.save(user);
         return ResponseEntity.ok(saved);
+    }
+
     public ResponseEntity<?> getUser(Long id) {
         User user = userRepository.findById(id).orElse(null);
 

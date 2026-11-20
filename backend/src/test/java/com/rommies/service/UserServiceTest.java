@@ -63,9 +63,9 @@ class UserServiceTest {
         ResponseEntity<?> response = service.signup(new AuthenticationDto("jane@example.com", "uid_new"));
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        User body = (User) response.getBody();
+        UserResponseDto body = (UserResponseDto) response.getBody();
         assertNotNull(body);
-        assertEquals("uid_new", body.getFirebaseUid());
+        assertEquals("jane", body.getUsername());
         verify(repository).save(any(User.class));
     }
 
@@ -106,7 +106,7 @@ class UserServiceTest {
         User user = new User(7L, "uid_7", "alice", "alice@example.com", Role.LISTER, null, null);
         when(repository.findById(7L)).thenReturn(Optional.of(user));
 
-        ResponseEntity<?> response = service.getUser(5L);
+        ResponseEntity<?> response = service.getUser(7L);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         UserResponseDto body = (UserResponseDto) response.getBody();
