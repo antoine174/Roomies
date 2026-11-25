@@ -5,6 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface ListingMediaRepository extends JpaRepository<ListingMedia, Long> {
-  long countByListingId(Long listingId);
-  List<ListingMedia> findByListingIdOrderByPositionAsc(Long listingId);
+    // cover photo first, then by position
+    List<ListingMedia> findByListIdOrderByCoverDescPositionAsc(Long listId);
 }

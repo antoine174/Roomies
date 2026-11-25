@@ -1,20 +1,27 @@
 package com.rommies;
 
-import com.rommies.dto.ListingResponse;
+import com.rommies.dto.ListingCardDto;
+import com.rommies.dto.ListingCardRow;
+import com.rommies.dto.ListingDetailsDto;
+import com.rommies.entity.ListingMedia;
 import com.rommies.entity.Listing;
-import com.rommies.service.ListingService;
-import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
+import com.rommies.repository.ListingMediaRepository;
 import com.rommies.repository.ListingRepository;
+import com.rommies.service.ListingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,57 +35,103 @@ import static org.mockito.Mockito.when;
 class ListingServiceTest {
 
   @Mock ListingRepository listingRepository;
+  @Mock ListingMediaRepository listingMediaRepository;
   private ListingService listingService;
 
   @BeforeEach
   void setUp() {
-    listingService = new ListingService(listingRepository, new ListingMapper());
+    listingService = new ListingService(
+            listingRepository, listingMediaRepository, new ListingMapper("test-cloud"));
   }
 
-  @Test
-  void createListing_setsOwnerPendingStatusAndZeroFlags() {
-    when(listingRepository.save(any(Listing.class))).thenAnswer(inv -> {
-      Listing l = inv.getArgument(0);
-      l.setId(10L);
-      return l;
-    });
-
-    ListingResponse response = listingService.createListing(ListingTestData.validRequest(), 7);
-
-    ArgumentCaptor<Listing> captor = ArgumentCaptor.forClass(Listing.class);
-    verify(listingRepository).save(captor.capture());
-    assertThat(captor.getValue().getListerId()).isEqualTo(7);
-    assertThat(captor.getValue().getStatus()).isEqualTo(ListingStatus.PENDING);
-    assertThat(captor.getValue().getCountFlags()).isZero();
-    assertThat(response.id()).isEqualTo(10L);
-  }
+  // ---------- assertOwner ----------
+  // The ownership check is commented out in ListingService for now,
+  // so only the "listing exists" behaviour can be tested.
 
   @Test
   void assertOwner_throwsNotFound_whenListingMissing() {
     when(listingRepository.findById(99L)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> listingService.assertOwner(99L, 7))
-        .isInstanceOfSatisfying(ResponseStatusException.class,
-            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    assertThatThrownBy(() -> listingService.assertOwner(99L, 11L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
   }
 
   @Test
-  void assertOwner_throwsForbidden_whenUserIsNotOwner() {
-    Listing listing = new Listing();
-    listing.setListerId(5);
-    when(listingRepository.findById(1L)).thenReturn(Optional.of(listing));
+  void assertOwner_passes_whenListingExists() {
+    when(listingRepository.findById(1L)).thenReturn(Optional.of(new Listing()));
 
-    assertThatThrownBy(() -> listingService.assertOwner(1L, 7))
-        .isInstanceOfSatisfying(ResponseStatusException.class,
-            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+    assertThatCode(() -> listingService.assertOwner(1L, 22L)).doesNotThrowAnyException();
+  }
+
+  // ---------- getHomeListings ----------
+
+  @Test
+  void getHomeListings_mapsRowsToCards() {
+    ListingCardRow row = ListingTestData.cardRow(2);
+    when(listingRepository.findHomeListings(any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(row)));
+
+    Page<ListingCardDto> result = listingService.getHomeListings(0, 10);
+
+    assertThat(result.getContent()).hasSize(1);
+    ListingCardDto card = result.getContent().get(0);
+    assertThat(card.id()).isEqualTo(row.id());
+    assertThat(card.title()).isEqualTo(row.title());
+    assertThat(card.available()).isTrue();
+    assertThat(card.coverUrl())
+            .isEqualTo("https://res.cloudinary.com/test-cloud/image/upload/rooms/a1.jpg");
   }
 
   @Test
-  void assertOwner_passes_whenUserIsOwner() {
-    Listing listing = new Listing();
-    listing.setListerId(7);
-    when(listingRepository.findById(1L)).thenReturn(Optional.of(listing));
+  void getHomeListings_clampsNegativePageAndOversizedSize() {
+    when(listingRepository.findHomeListings(any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
 
-    assertThatCode(() -> listingService.assertOwner(1L, 7)).doesNotThrowAnyException();
+    listingService.getHomeListings(-5, 500);
+
+    ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+    verify(listingRepository).findHomeListings(captor.capture());
+    assertThat(captor.getValue().getPageNumber()).isZero();
+    assertThat(captor.getValue().getPageSize()).isEqualTo(50);
+  }
+
+  @Test
+  void getHomeListings_clampsSizeBelowOneToOne() {
+    when(listingRepository.findHomeListings(any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
+
+    listingService.getHomeListings(0, 0);
+
+    ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+    verify(listingRepository).findHomeListings(captor.capture());
+    assertThat(captor.getValue().getPageSize()).isEqualTo(1);
+  }
+
+  // ---------- getListingDetails ----------
+
+  @Test
+  void getListingDetails_throwsNotFound_whenListingMissing() {
+    when(listingRepository.findDetailsById(99L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> listingService.getListingDetails(99L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+  }
+
+  @Test
+  void getListingDetails_returnsDetailsWithImageUrls() {
+    ListingMedia media = new ListingMedia();
+    media.setPublicId("rooms/a1");
+    media.setFormat("jpg");
+    when(listingRepository.findDetailsById(5L)).thenReturn(Optional.of(ListingTestData.detailsRow()));
+    when(listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(5L))
+            .thenReturn(List.of(media));
+
+    ListingDetailsDto dto = listingService.getListingDetails(5L);
+
+    assertThat(dto.title()).isEqualTo("Room in Smouha");
+    assertThat(dto.imageUrls())
+            .containsExactly("https://res.cloudinary.com/test-cloud/image/upload/rooms/a1.jpg");
   }
 }

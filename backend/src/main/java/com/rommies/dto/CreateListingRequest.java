@@ -12,7 +12,7 @@ public record CreateListingRequest(
     @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
     String rentalTerms,
     @Size(max = 255) String addressDetails,
-    Integer areaId,
+    Long areaId,
     @NotNull @PositiveOrZero BigDecimal price,
     @NotNull @Positive Integer capacity,
     @PositiveOrZero Integer beds,

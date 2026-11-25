@@ -1,37 +1,56 @@
 package com.rommies.service;
 
+import com.rommies.dto.*;
 import com.rommies.entity.Listing;
+import com.rommies.entity.ListingMedia;
+import com.rommies.mapper.ListingMapper;
+import com.rommies.repository.ListingMediaRepository;
+import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import com.rommies.repository.ListingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.transaction.annotation.Transactional;
-import com.rommies.mapper.ListingMapper;
-import com.rommies.dto.CreateListingRequest;
-import com.rommies.dto.ListingResponse;
+
+import java.util.List;
 
 @Service
 public class ListingService {
+    private final ListingRepository listingRepository;
+    private final ListingMediaRepository listingMediaRepository;
+    private final ListingMapper listingMapper;
 
-  private final ListingRepository listingRepository;
-  private final ListingMapper listingMapper;
-
-  public ListingService(ListingRepository listingRepository, ListingMapper listingMapper) {
-    this.listingRepository = listingRepository;
-    this.listingMapper = listingMapper;
-  }
-
-  @Transactional
-  public ListingResponse createListing(CreateListingRequest request, Integer userId) {
-    Listing saved = listingRepository.save(listingMapper.toEntity(request, userId));
-    return listingMapper.toResponse(saved);
-  }
-
-  public void assertOwner(Long listingId, Integer userId) {
-    Listing listing = listingRepository.findById(listingId)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
-    if (!listing.getListerId().equals(userId)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't own this listing");
+    public ListingService(ListingRepository listingRepository, ListingMediaRepository listingMediaRepository, ListingMapper listingMapper) {
+        this.listingRepository = listingRepository;
+        this.listingMediaRepository = listingMediaRepository;
+        this.listingMapper = listingMapper;
     }
-  }
+
+    @Transactional
+    public ListingResponse createListing(CreateListingRequest request, Long userId) {
+        Listing saved = listingRepository.save(listingMapper.toEntity(request, userId));
+        return listingMapper.toResponse(saved);
+    }
+
+    public void assertOwner(Long listingId, Long userId) {
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        if (!listing.getListUserId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't own this listing");
+        }
+    }
+
+    public Page<ListingCardDto> getHomeListings(int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        return listingRepository.findHomeListings(pageable).map(listingMapper::toCard);
+    }
+
+    public ListingDetailsDto getListingDetails(Long id) {
+        ListingDetailsRow row = listingRepository.findDetailsById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
+        return listingMapper.toDetails(row, media);
+    }
 }

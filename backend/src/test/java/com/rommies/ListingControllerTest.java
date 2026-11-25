@@ -40,7 +40,7 @@ class ListingControllerTest {
   void create_returns201WithLocation() throws Exception {
     ListingResponse response = new ListingResponse(10L, "Room in Smouha",
         BigDecimal.valueOf(3500), 3, 1, ListingType.SHARED_ROOM, ListingStatus.PENDING);
-    when(listingService.createListing(any(), eq(7))).thenReturn(response);
+    when(listingService.createListing(any(), eq(7L))).thenReturn(response);
 
     mockMvc.perform(post("/listings").with(csrf())
             .contentType(MediaType.APPLICATION_JSON).content(VALID_JSON))

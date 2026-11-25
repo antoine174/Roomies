@@ -13,8 +13,9 @@ public class ListingMediaController {
         this.listingMediaService = listingMediaService;
     }
 
+    // placeholder till merging with auth
     @PostMapping("/{listingId}/media/upload-signature")
-    public UploadSignature sign(@PathVariable Long listingId, @RequestParam Integer userId) {
+    public UploadSignature sign(@PathVariable Long listingId, @RequestParam Long userId) {
         return listingMediaService.createSignature(listingId, userId);
     }
 }
