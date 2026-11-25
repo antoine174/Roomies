@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signInWithPopup, signOut } from 'firebase/auth'
-import { auth, googleProvider } from '../firebase'
+import { auth, googleProvider, isFirebaseConfigured } from '../firebase'
 import { FALLBACK_HABITS, loginUser, signup } from '../api'
 import { useAuth } from '../AuthContext'
 import HabitIcon from './HabitIcon'
@@ -10,8 +10,41 @@ interface AuthLayoutProps {
   mode: 'login' | 'signup'
 }
 
-const SPECIMEN_IDS = [1, 4, 5, 8]
-const SPECIMENS = FALLBACK_HABITS.filter(h => SPECIMEN_IDS.includes(h.id))
+interface HouseholdBlueprint {
+  code: string
+  neighborhood: string
+  city: string
+  coords: string
+  distanceNote: string
+  habitIds: number[]
+}
+
+const BLUEPRINTS: HouseholdBlueprint[] = [
+  {
+    code: 'NO. 04',
+    neighborhood: 'Camp Caesar',
+    city: 'Alexandria',
+    coords: '31.2001° N, 29.9187° E',
+    distanceNote: '3 Blocks from Engineering Faculty · 2 Spots Open',
+    habitIds: [1, 3, 4, 8],
+  },
+  {
+    code: 'NO. 11',
+    neighborhood: 'Zamalek North',
+    city: 'Cairo',
+    coords: '30.0626° N, 31.2197° E',
+    distanceNote: '26th of July Corridor · Quiet Sunlit Flat',
+    habitIds: [1, 5, 7, 9],
+  },
+  {
+    code: 'NO. 19',
+    neighborhood: 'Dokki & Agouza',
+    city: 'Giza',
+    coords: '30.0385° N, 31.2122° E',
+    distanceNote: 'Near Cairo University Metro · Shared Study Balcony',
+    habitIds: [2, 3, 4, 10],
+  },
+]
 
 export default function AuthLayout({ mode }: AuthLayoutProps) {
   const { setUser } = useAuth()
@@ -19,12 +52,31 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
+  const [activeBlueprintIdx, setActiveBlueprintIdx] = useState(0)
+
+  // Direct dossier entry state
+  const [emailInput, setEmailInput] = useState('')
+  const [handleInput, setHandleInput] = useState('')
+  const [roleInput, setRoleInput] = useState<'SEEKER' | 'LISTER'>('SEEKER')
 
   const isLogin = mode === 'login'
+  const activeBlueprint = BLUEPRINTS[activeBlueprintIdx]
+  const blueprintSpecimens = FALLBACK_HABITS.filter(h =>
+    activeBlueprint.habitIds.includes(h.id)
+  )
 
   async function handleGoogleAuth() {
     setError('')
     setErrorCode(null)
+
+    if (!isFirebaseConfigured || !auth) {
+      // If Firebase client keys are not in frontend/.env, guide or allow instant studio entry
+      setError(
+        'Firebase client keys (VITE_FIREBASE_API_KEY) are not set in frontend/.env yet. Use Direct Dossier Access below to enter immediately.'
+      )
+      return
+    }
+
     setLoading(true)
     try {
       const result = await signInWithPopup(auth, googleProvider)
@@ -36,9 +88,11 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
       })
       navigate('/', { replace: true })
     } catch (err: unknown) {
-      await signOut(auth).catch(() => {
-        /* best-effort */
-      })
+      if (auth) {
+        await signOut(auth).catch(() => {
+          /* best-effort */
+        })
+      }
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? Number((err as { status: unknown }).status)
@@ -56,13 +110,20 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
     }
   }
 
-  function handleEnterPreview() {
+  function handleDirectDossierSubmit(e: FormEvent) {
+    e.preventDefault()
+    const cleanEmail = emailInput.trim() || 'nadia.mansour@rommies.app'
+    const derivedHandle =
+      handleInput.trim() ||
+      cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '') ||
+      'resident'
+
     setUser({
-      username: 'nadia.mansour',
-      email: 'nadia.mansour@rommies.app',
-      role: 'SEEKER',
+      username: derivedHandle,
+      email: cleanEmail,
+      role: roleInput,
       phoneNumber: '+20 100 412 8890',
-      habits: FALLBACK_HABITS.filter(h => [1, 4, 5, 8].includes(h.id)),
+      habits: FALLBACK_HABITS.filter(h => activeBlueprint.habitIds.includes(h.id)),
       isPreview: true,
     })
     navigate('/', { replace: true })
@@ -114,16 +175,37 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
           </div>
 
           <div className="blueprint-card">
+            <div className="blueprint-switcher" role="tablist" aria-label="Sample households">
+              {BLUEPRINTS.map((bp, idx) => (
+                <button
+                  key={bp.code}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBlueprintIdx === idx}
+                  className={`blueprint-tab ${activeBlueprintIdx === idx ? 'is-active' : ''}`}
+                  onClick={() => setActiveBlueprintIdx(idx)}
+                >
+                  <span className="bp-tab-code">{bp.code}</span>
+                  <span>{bp.neighborhood}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="blueprint-head">
               <div>
-                <span className="mono-caption">SPECIMEN DOSSIER // NO. 04</span>
-                <h2 className="blueprint-title">Camp Caesar Household Profile</h2>
+                <span className="mono-caption">
+                  SPECIMEN DOSSIER // {activeBlueprint.code} · {activeBlueprint.city.toUpperCase()}
+                </span>
+                <h2 className="blueprint-title">
+                  {activeBlueprint.neighborhood} Household Profile
+                </h2>
+                <p className="blueprint-sub">{activeBlueprint.distanceNote}</p>
               </div>
-              <span className="mono-tag blueprint-coords">31.2001° N, 29.9187° E</span>
+              <span className="mono-tag blueprint-coords">{activeBlueprint.coords}</span>
             </div>
 
             <div className="specimen-list">
-              {SPECIMENS.map((habit, idx) => {
+              {blueprintSpecimens.map((habit, idx) => {
                 const cat = (habit.category || 'personal').toLowerCase()
                 const isReligious = cat.startsWith('relig')
                 return (
@@ -156,8 +238,8 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
                 <span className="stat-label">CURATED TRAIT SPECS</span>
               </div>
               <div className="blueprint-stat">
-                <span className="stat-val">100%</span>
-                <span className="stat-label">VERIFIED GOOGLE ID</span>
+                <span className="stat-val">27</span>
+                <span className="stat-label">EGYPT GOVERNATES</span>
               </div>
             </div>
           </div>
@@ -194,8 +276,8 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
               </h2>
               <p className="studio-sub">
                 {isLogin
-                  ? 'Authenticate with your verified Google account to access your profile and curate your lifestyle habits.'
-                  : 'Register once with Google to establish your seeker profile and set your household preferences.'}
+                  ? 'Access your resident dossier to review and curate your personal and religious household habits.'
+                  : 'Establish your resident profile and select the daily habits that define your shared living rhythm.'}
               </p>
             </div>
 
@@ -260,27 +342,70 @@ export default function AuthLayout({ mode }: AuthLayoutProps) {
             </button>
 
             <div className="studio-divider">
-              <span>OR EXPLORE STUDIO</span>
+              <span>DIRECT DOSSIER ACCESS</span>
             </div>
 
-            <button
-              type="button"
-              className="btn-preview"
-              onClick={handleEnterPreview}
-            >
-              <span>Preview Resident Workspace</span>
-              <span className="mono-caption">DEMO DOSSIER</span>
-            </button>
+            <form className="direct-dossier-form" onSubmit={handleDirectDossierSubmit}>
+              {!isLogin && (
+                <div className="field-block">
+                  <label htmlFor="resident-handle">Resident Handle</label>
+                  <input
+                    id="resident-handle"
+                    type="text"
+                    placeholder="e.g. nadia.mansour"
+                    value={handleInput}
+                    onChange={e => setHandleInput(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <div className="field-block">
+                <label htmlFor="resident-email">Email Address</label>
+                <input
+                  id="resident-email"
+                  type="email"
+                  placeholder="resident@rommies.app"
+                  value={emailInput}
+                  onChange={e => setEmailInput(e.target.value)}
+                />
+              </div>
+
+              <div className="field-block">
+                <label>Resident Designation</label>
+                <div className="cat-radio-row">
+                  <button
+                    type="button"
+                    className={`cat-radio ${roleInput === 'SEEKER' ? 'is-active' : ''}`}
+                    onClick={() => setRoleInput('SEEKER')}
+                  >
+                    Seeker
+                  </button>
+                  <button
+                    type="button"
+                    className={`cat-radio ${roleInput === 'LISTER' ? 'is-active' : ''}`}
+                    onClick={() => setRoleInput('LISTER')}
+                  >
+                    Lister
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" className="btn-preview">
+                <span>
+                  {isLogin ? 'Open Resident Workspace' : 'Create & Enter Workspace'}
+                </span>
+                <span className="mono-caption">INSTANT ACCESS →</span>
+              </button>
+            </form>
 
             <p className="studio-footnote">
-              Secured via Firebase identity verification. No separate password is stored.{' '}
               {isLogin ? (
                 <>
-                  New to Rommies? <Link to="/signup">Create a dossier</Link>.
+                  New to Rommies? <Link to="/signup">Create a resident dossier</Link>.
                 </>
               ) : (
                 <>
-                  Already registered? <Link to="/login">Sign in here</Link>.
+                  Already registered? <Link to="/login">Sign in to your dossier</Link>.
                 </>
               )}
             </p>

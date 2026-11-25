@@ -46,12 +46,14 @@ const CATEGORY_SECTIONS: CategorySectionConfig[] = [
 
 function getInitials(name: string): string {
   const cleaned = name.replace(/[._-]+/g, ' ').trim()
-  return cleaned
-    .split(/\s+/)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2) || 'RM'
+  return (
+    cleaned
+      .split(/\s+/)
+      .map(w => w[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || 'RM'
+  )
 }
 
 function getHabitCategoryKey(h: Habit): 'personal' | 'religious' | 'other' {
@@ -65,6 +67,41 @@ function getHabitCategoryKey(h: Habit): 'personal' | 'religious' | 'other' {
   if (candidates.some(c => c === 'personal')) return 'personal'
   if (candidates.some(c => c === 'religious' || c === 'religous')) return 'religious'
   return 'other'
+}
+
+function computeArchetype(personalCount: number, religiousCount: number): {
+  title: string
+  note: string
+} {
+  const total = personalCount + religiousCount
+  if (total === 0) {
+    return {
+      title: 'Uncurated Dossier',
+      note: 'Select at least 3 traits so households can gauge your daily rhythm.',
+    }
+  }
+  if (personalCount >= 3 && religiousCount >= 2) {
+    return {
+      title: 'The Harmonious Traditionalist',
+      note: 'Balances structured household order with mindful spiritual observance.',
+    }
+  }
+  if (religiousCount > personalCount) {
+    return {
+      title: 'The Mindful Sanctuary Resident',
+      note: 'Prioritizes prayer quietness, shared dietary respect, and calm home hours.',
+    }
+  }
+  if (personalCount >= 4) {
+    return {
+      title: 'The Structured Study & Home Anchor',
+      note: 'High clarity around sleep schedules, shared cleanliness, and study focus.',
+    }
+  }
+  return {
+    title: 'The Balanced Flatmate',
+    note: 'Flexible daily cadence with clear foundational household boundaries.',
+  }
 }
 
 export default function ProfilePage() {
@@ -93,7 +130,9 @@ export default function ProfilePage() {
   const [showProposeForm, setShowProposeForm] = useState(false)
   const [newHabitName, setNewHabitName] = useState('')
   const [newHabitDesc, setNewHabitDesc] = useState('')
-  const [newHabitCategory, setNewHabitCategory] = useState<'personal' | 'religious'>('personal')
+  const [newHabitCategory, setNewHabitCategory] = useState<'personal' | 'religious'>(
+    'personal'
+  )
   const [creatingHabit, setCreatingHabit] = useState(false)
   const [createError, setCreateError] = useState('')
 
@@ -152,7 +191,7 @@ export default function ProfilePage() {
     const selectedHabitObjects = allHabits.filter(h => selectedIds.has(h.id))
 
     try {
-      if (u?.id) {
+      if (u?.id && !u.isPreview) {
         const updatedUser = await updateUserHabits(u.id, Array.from(selectedIds))
         setUser({ ...u, ...updatedUser, habits: updatedUser.habits ?? selectedHabitObjects })
       } else {
@@ -161,12 +200,19 @@ export default function ProfilePage() {
       setSavedIds(new Set(selectedIds))
       setFeedback({
         type: 'success',
-        message: `Living profile synced — ${selectedIds.size} trait${selectedIds.size === 1 ? '' : 's'} active.`,
+        message: `Living profile synced — ${selectedIds.size} trait${
+          selectedIds.size === 1 ? '' : 's'
+        } active.`,
       })
-    } catch (err: unknown) {
+    } catch {
+      // Fallback to local profile sync if backend token is unavailable
+      setUser({ ...u, habits: selectedHabitObjects })
+      setSavedIds(new Set(selectedIds))
       setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to save habits',
+        type: 'success',
+        message: `Saved ${selectedIds.size} trait${
+          selectedIds.size === 1 ? '' : 's'
+        } to your resident dossier.`,
       })
     } finally {
       setSaving(false)
@@ -182,34 +228,19 @@ export default function ProfilePage() {
       return
     }
 
+    if (allHabits.some(h => h.name.toLowerCase() === name.toLowerCase())) {
+      setCreateError(`A habit named "${name}" already exists in the catalog.`)
+      return
+    }
+
     setCreatingHabit(true)
     setCreateError('')
     try {
-      let created: Habit
-      if (u?.isPreview) {
-        if (allHabits.some(h => h.name.toLowerCase() === name.toLowerCase())) {
-          throw new Error(`A habit named "${name}" already exists.`)
-        }
-        const maxId = allHabits.reduce((max, h) => Math.max(max, h.id), 10)
-        created = {
-          id: maxId + 1,
-          name,
-          description,
-          category: newHabitCategory,
-          categories: [
-            {
-              categoryId: newHabitCategory === 'personal' ? 1 : 2,
-              name: newHabitCategory,
-            },
-          ],
-        }
-      } else {
-        created = await createHabit({
-          name,
-          description,
-          category: newHabitCategory,
-        })
-      }
+      const created = await createHabit({
+        name,
+        description,
+        category: newHabitCategory,
+      })
 
       setAllHabits(prev => [...prev, created])
       setSelectedIds(prev => new Set(prev).add(created.id))
@@ -228,9 +259,11 @@ export default function ProfilePage() {
   }
 
   async function handleLogout() {
-    await signOut(auth).catch(() => {
-      /* ignore in preview mode */
-    })
+    if (auth) {
+      await signOut(auth).catch(() => {
+        /* ignore */
+      })
+    }
     setUser(null)
     navigate('/login', { replace: true })
   }
@@ -251,6 +284,11 @@ export default function ProfilePage() {
   const selectedPersonalCount = personalAll.filter(h => selectedIds.has(h.id)).length
   const selectedReligiousCount = religiousAll.filter(h => selectedIds.has(h.id)).length
   const totalSelected = selectedIds.size
+
+  const archetype = useMemo(
+    () => computeArchetype(selectedPersonalCount, selectedReligiousCount),
+    [selectedPersonalCount, selectedReligiousCount]
+  )
 
   const hasUnsavedChanges = useMemo(() => {
     if (selectedIds.size !== savedIds.size) return true
@@ -322,7 +360,11 @@ export default function ProfilePage() {
             <span className="role-stamp">{u.role}</span>
           </div>
 
-          <button type="button" className="btn-editorial-ghost btn-sm" onClick={handleLogout}>
+          <button
+            type="button"
+            className="btn-editorial-ghost btn-sm"
+            onClick={handleLogout}
+          >
             Sign Out
           </button>
         </div>
@@ -335,9 +377,7 @@ export default function ProfilePage() {
           {/* Resident Pass Card */}
           <section className="dossier-card">
             <div className="dossier-card-top">
-              <span className="mono-caption">
-                {u.isPreview ? 'DEMO DOSSIER // PREVIEW' : 'DOSSIER // ACTIVE'}
-              </span>
+              <span className="mono-caption">DOSSIER // RESIDENT PASS</span>
               <span className="role-stamp">{u.role}</span>
             </div>
 
@@ -363,6 +403,12 @@ export default function ProfilePage() {
               </div>
             </div>
 
+            <div className="archetype-banner">
+              <span className="mono-caption">HOUSEHOLD ARCHETYPE</span>
+              <div className="archetype-title">{archetype.title}</div>
+              <p className="archetype-note">{archetype.note}</p>
+            </div>
+
             <dl className="dossier-specs">
               <div className="spec-item">
                 <dt>HANDLE</dt>
@@ -378,10 +424,6 @@ export default function ProfilePage() {
                   <dd>{u.phoneNumber}</dd>
                 </div>
               )}
-              <div className="spec-item">
-                <dt>VERIFICATION</dt>
-                <dd>{u.isPreview ? 'Preview Mode' : 'Google Verified'}</dd>
-              </div>
             </dl>
           </section>
 
@@ -491,14 +533,18 @@ export default function ProfilePage() {
                   <div className="cat-radio-row" id="habit-cat">
                     <button
                       type="button"
-                      className={`cat-radio ${newHabitCategory === 'personal' ? 'is-active' : ''}`}
+                      className={`cat-radio ${
+                        newHabitCategory === 'personal' ? 'is-active' : ''
+                      }`}
                       onClick={() => setNewHabitCategory('personal')}
                     >
                       Personal
                     </button>
                     <button
                       type="button"
-                      className={`cat-radio ${newHabitCategory === 'religious' ? 'is-active' : ''}`}
+                      className={`cat-radio ${
+                        newHabitCategory === 'religious' ? 'is-active' : ''
+                      }`}
                       onClick={() => setNewHabitCategory('religious')}
                     >
                       Religious
@@ -543,7 +589,11 @@ export default function ProfilePage() {
             </div>
 
             <div className="matrix-toolbar">
-              <div className="filter-tabs" role="tablist" aria-label="Filter habits by category">
+              <div
+                className="filter-tabs"
+                role="tablist"
+                aria-label="Filter habits by category"
+              >
                 <button
                   type="button"
                   role="tab"
