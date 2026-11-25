@@ -1,17 +1,70 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase'
 import { useAuth } from '../AuthContext'
-import { type User, type Habit, getAllHabits, updateUserHabits } from '../api'
+import {
+  type User,
+  type Habit,
+  getAllHabits,
+  updateUserHabits,
+  createHabit,
+} from '../api'
+import HabitIcon from '../components/HabitIcon'
 
-function getInitials(name: string) {
-  return name
-    .split(' ')
+type FilterMode = 'all' | 'personal' | 'religious' | 'selected'
+
+interface CategorySectionConfig {
+  key: 'personal' | 'religious' | 'other'
+  index: string
+  title: string
+  description: string
+}
+
+const CATEGORY_SECTIONS: CategorySectionConfig[] = [
+  {
+    key: 'personal',
+    index: '01',
+    title: 'Personal Rhythm & Household Ethos',
+    description:
+      'Daily sleep cadence, cleanliness standards, study focus, and pet compatibility.',
+  },
+  {
+    key: 'religious',
+    index: '02',
+    title: 'Spiritual & Dietary Observance',
+    description:
+      'Prayer schedules, kitchen dietary practices, fasting routines, and quiet worship hours.',
+  },
+  {
+    key: 'other',
+    index: '03',
+    title: 'Additional Community Traits',
+    description: 'Custom household preferences contributed by residents.',
+  },
+]
+
+function getInitials(name: string): string {
+  const cleaned = name.replace(/[._-]+/g, ' ').trim()
+  return cleaned
+    .split(/\s+/)
     .map(w => w[0])
     .join('')
     .toUpperCase()
-    .slice(0, 2)
+    .slice(0, 2) || 'RM'
+}
+
+function getHabitCategoryKey(h: Habit): 'personal' | 'religious' | 'other' {
+  const candidates: string[] = []
+  if (h.category) candidates.push(h.category.toLowerCase())
+  if (h.categories) {
+    for (const c of h.categories) {
+      candidates.push(c.name.toLowerCase())
+    }
+  }
+  if (candidates.some(c => c === 'personal')) return 'personal'
+  if (candidates.some(c => c === 'religious' || c === 'religous')) return 'religious'
+  return 'other'
 }
 
 export default function ProfilePage() {
@@ -21,23 +74,41 @@ export default function ProfilePage() {
 
   const [allHabits, setAllHabits] = useState<Habit[]>([])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(
-    new Set((u?.habits || []).map(h => h.id))
+    () => new Set((u?.habits || []).map(h => h.id))
+  )
+  const [savedIds, setSavedIds] = useState<Set<number>>(
+    () => new Set((u?.habits || []).map(h => h.id))
   )
   const [loadingHabits, setLoadingHabits] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error'
+    message: string
+  } | null>(null)
+
+  const [filterMode, setFilterMode] = useState<FilterMode>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+
+  // Custom habit proposal form state
+  const [showProposeForm, setShowProposeForm] = useState(false)
+  const [newHabitName, setNewHabitName] = useState('')
+  const [newHabitDesc, setNewHabitDesc] = useState('')
+  const [newHabitCategory, setNewHabitCategory] = useState<'personal' | 'religious'>('personal')
+  const [creatingHabit, setCreatingHabit] = useState(false)
+  const [createError, setCreateError] = useState('')
 
   useEffect(() => {
+    let active = true
     getAllHabits()
       .then(habits => {
-        setAllHabits(habits)
-      })
-      .catch(err => {
-        console.error('Failed to load habits:', err)
+        if (active) setAllHabits(habits)
       })
       .finally(() => {
-        setLoadingHabits(false)
+        if (active) setLoadingHabits(false)
       })
+    return () => {
+      active = false
+    }
   }, [])
 
   function toggleHabit(id: number) {
@@ -53,234 +124,650 @@ export default function ProfilePage() {
     setFeedback(null)
   }
 
+  function applyRecommended() {
+    const recommendedNames = new Set([
+      'early bird',
+      'non-smoker',
+      'quiet studying',
+      'clean & organized',
+    ])
+    const next = new Set(selectedIds)
+    for (const h of allHabits) {
+      if (recommendedNames.has(h.name.toLowerCase())) {
+        next.add(h.id)
+      }
+    }
+    setSelectedIds(next)
+    setFeedback(null)
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set())
+    setFeedback(null)
+  }
+
   async function handleSaveHabits() {
-    if (!u?.id) return
     setSaving(true)
     setFeedback(null)
+    const selectedHabitObjects = allHabits.filter(h => selectedIds.has(h.id))
+
     try {
-      const updatedUser = await updateUserHabits(u.id, Array.from(selectedIds))
-      setUser(updatedUser)
-      setFeedback({ type: 'success', message: 'Lifestyle habits updated successfully!' })
+      if (u?.id) {
+        const updatedUser = await updateUserHabits(u.id, Array.from(selectedIds))
+        setUser({ ...u, ...updatedUser, habits: updatedUser.habits ?? selectedHabitObjects })
+      } else {
+        setUser({ ...u, habits: selectedHabitObjects })
+      }
+      setSavedIds(new Set(selectedIds))
+      setFeedback({
+        type: 'success',
+        message: `Living profile synced — ${selectedIds.size} trait${selectedIds.size === 1 ? '' : 's'} active.`,
+      })
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to save habits'
+        message: err instanceof Error ? err.message : 'Failed to save habits',
       })
     } finally {
       setSaving(false)
     }
   }
 
-  // Group habits by category
-  function hasCategory(h: Habit, name: string): boolean {
-    const target = name.toLowerCase()
-    if (h.category && h.category.toLowerCase() === target) return true
-    if (h.categories && h.categories.some(c => c.name.toLowerCase() === target)) return true
-    return false
+  async function handleCreateHabit(e: FormEvent) {
+    e.preventDefault()
+    const name = newHabitName.trim()
+    const description = newHabitDesc.trim()
+    if (!name || !description) {
+      setCreateError('Please enter both a trait name and a short description.')
+      return
+    }
+
+    setCreatingHabit(true)
+    setCreateError('')
+    try {
+      let created: Habit
+      if (u?.isPreview) {
+        if (allHabits.some(h => h.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error(`A habit named "${name}" already exists.`)
+        }
+        const maxId = allHabits.reduce((max, h) => Math.max(max, h.id), 10)
+        created = {
+          id: maxId + 1,
+          name,
+          description,
+          category: newHabitCategory,
+          categories: [
+            {
+              categoryId: newHabitCategory === 'personal' ? 1 : 2,
+              name: newHabitCategory,
+            },
+          ],
+        }
+      } else {
+        created = await createHabit({
+          name,
+          description,
+          category: newHabitCategory,
+        })
+      }
+
+      setAllHabits(prev => [...prev, created])
+      setSelectedIds(prev => new Set(prev).add(created.id))
+      setNewHabitName('')
+      setNewHabitDesc('')
+      setShowProposeForm(false)
+      setFeedback({
+        type: 'success',
+        message: `"${created.name}" added to the catalog and selected.`,
+      })
+    } catch (err: unknown) {
+      setCreateError(err instanceof Error ? err.message : 'Could not create habit.')
+    } finally {
+      setCreatingHabit(false)
+    }
   }
 
-  const personalHabits = allHabits.filter(h => hasCategory(h, 'personal'))
-  const religiousHabits = allHabits.filter(
-    h => hasCategory(h, 'religious') || hasCategory(h, 'religous')
-  )
-  const otherHabits = allHabits.filter(
-    h => !hasCategory(h, 'personal') && !hasCategory(h, 'religious') && !hasCategory(h, 'religous')
-  )
-
   async function handleLogout() {
-    await signOut(auth)
+    await signOut(auth).catch(() => {
+      /* ignore in preview mode */
+    })
     setUser(null)
     navigate('/login', { replace: true })
   }
 
+  const personalAll = useMemo(
+    () => allHabits.filter(h => getHabitCategoryKey(h) === 'personal'),
+    [allHabits]
+  )
+  const religiousAll = useMemo(
+    () => allHabits.filter(h => getHabitCategoryKey(h) === 'religious'),
+    [allHabits]
+  )
+  const selectedHabitsList = useMemo(
+    () => allHabits.filter(h => selectedIds.has(h.id)),
+    [allHabits, selectedIds]
+  )
+
+  const selectedPersonalCount = personalAll.filter(h => selectedIds.has(h.id)).length
+  const selectedReligiousCount = religiousAll.filter(h => selectedIds.has(h.id)).length
+  const totalSelected = selectedIds.size
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (selectedIds.size !== savedIds.size) return true
+    for (const id of selectedIds) {
+      if (!savedIds.has(id)) return true
+    }
+    return false
+  }, [selectedIds, savedIds])
+
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+
+  const filteredSections = useMemo(() => {
+    return CATEGORY_SECTIONS.map(section => {
+      const sectionHabits = allHabits.filter(h => {
+        if (getHabitCategoryKey(h) !== section.key) return false
+        if (filterMode === 'personal' && section.key !== 'personal') return false
+        if (filterMode === 'religious' && section.key !== 'religious') return false
+        if (filterMode === 'selected' && !selectedIds.has(h.id)) return false
+        if (
+          normalizedQuery &&
+          !h.name.toLowerCase().includes(normalizedQuery) &&
+          !h.description.toLowerCase().includes(normalizedQuery)
+        ) {
+          return false
+        }
+        return true
+      })
+
+      const totalInSection = allHabits.filter(
+        h => getHabitCategoryKey(h) === section.key
+      ).length
+      const selectedInSection = allHabits.filter(
+        h => getHabitCategoryKey(h) === section.key && selectedIds.has(h.id)
+      ).length
+
+      return {
+        ...section,
+        habits: sectionHabits,
+        totalInSection,
+        selectedInSection,
+      }
+    }).filter(section => section.habits.length > 0)
+  }, [allHabits, filterMode, normalizedQuery, selectedIds])
+
+  const personalRatio =
+    totalSelected > 0 ? Math.round((selectedPersonalCount / totalSelected) * 100) : 50
+  const religiousRatio = totalSelected > 0 ? 100 - personalRatio : 50
+
   return (
-    <div className="page-center">
-      <div className="card profile-card" style={{ maxWidth: 640 }}>
-        <div className="brand">Rommies</div>
-
-        {/* Profile Header */}
-        <div className="profile-header">
-          {u.profilePic ? (
-            <img
-              className="profile-avatar"
-              src={u.profilePic}
-              alt={u.username}
-              onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-            />
-          ) : (
-            <div className="profile-avatar-placeholder">
-              {getInitials(u.username)}
-            </div>
-          )}
-
-          <div>
-            <div className="profile-name">Welcome, {u.username}!</div>
-            <div className="profile-role-badge">{u.role}</div>
-          </div>
+    <div className="workspace-shell">
+      {/* Top Architectural Navigation */}
+      <header className="masthead">
+        <div className="masthead-left">
+          <span className="wordmark">Rommies</span>
+          <span className="masthead-divider" aria-hidden="true" />
+          <span className="mono-tag hide-sm">RESIDENT DOSSIER / LIFESTYLE &amp; HABITS</span>
         </div>
 
-        {/* User Details */}
-        <div className="profile-fields">
-          <div className="profile-field">
-            <span className="profile-field-label">Username</span>
-            <span className="profile-field-value">{u.username}</span>
+        <div className="masthead-right">
+          <div className="readiness-pill" title="Active lifestyle traits">
+            <span className="status-dot" />
+            <span>
+              <strong>{totalSelected}</strong> trait{totalSelected === 1 ? '' : 's'} curated
+            </span>
           </div>
 
-          <div className="profile-field">
-            <span className="profile-field-label">Email</span>
-            <span className="profile-field-value">{u.email}</span>
-          </div>
-        </div>
-
-        {/* Lifestyle & Habits Section */}
-        <div className="habits-section">
-          <h3 className="habits-title">Lifestyle & Habits</h3>
-          <p className="habits-subtitle">
-            Choose habits that describe your living style to match better with roommates.
-          </p>
-
-          {feedback && (
-            <div className={`alert alert-${feedback.type}`}>
-              {feedback.message}
-            </div>
-          )}
-
-          {loadingHabits ? (
-            <div className="spinner" />
-          ) : (
-            <>
-              {/* Personal Category */}
-              {personalHabits.length > 0 && (
-                <div className="category-block">
-                  <div className="category-header">
-                    <span className="category-name">Personal Habits</span>
-                    <span className="category-count">
-                      {personalHabits.filter(h => selectedIds.has(h.id)).length} / {personalHabits.length}
-                    </span>
-                  </div>
-                  <div className="habits-grid">
-                    {personalHabits.map(habit => {
-                      const isSelected = selectedIds.has(habit.id)
-                      return (
-                        <div
-                          key={habit.id}
-                          className={`habit-card ${isSelected ? 'selected' : ''}`}
-                          onClick={() => toggleHabit(habit.id)}
-                        >
-                          <div className="habit-card-header">
-                            <span className="habit-card-name">{habit.name}</span>
-                            <div className="habit-checkbox">
-                              {isSelected ? '✓' : ''}
-                            </div>
-                          </div>
-                          <span className="habit-card-desc">{habit.description}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Religious Category */}
-              {religiousHabits.length > 0 && (
-                <div className="category-block">
-                  <div className="category-header">
-                    <span className="category-name">Religious Habits</span>
-                    <span className="category-count">
-                      {religiousHabits.filter(h => selectedIds.has(h.id)).length} / {religiousHabits.length}
-                    </span>
-                  </div>
-                  <div className="habits-grid">
-                    {religiousHabits.map(habit => {
-                      const isSelected = selectedIds.has(habit.id)
-                      return (
-                        <div
-                          key={habit.id}
-                          className={`habit-card ${isSelected ? 'selected' : ''}`}
-                          onClick={() => toggleHabit(habit.id)}
-                        >
-                          <div className="habit-card-header">
-                            <span className="habit-card-name">{habit.name}</span>
-                            <div className="habit-checkbox">
-                              {isSelected ? '✓' : ''}
-                            </div>
-                          </div>
-                          <span className="habit-card-desc">{habit.description}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Other Category (if any) */}
-              {otherHabits.length > 0 && (
-                <div className="category-block">
-                  <div className="category-header">
-                    <span className="category-name">Other Habits</span>
-                    <span className="category-count">
-                      {otherHabits.filter(h => selectedIds.has(h.id)).length} / {otherHabits.length}
-                    </span>
-                  </div>
-                  <div className="habits-grid">
-                    {otherHabits.map(habit => {
-                      const isSelected = selectedIds.has(habit.id)
-                      return (
-                        <div
-                          key={habit.id}
-                          className={`habit-card ${isSelected ? 'selected' : ''}`}
-                          onClick={() => toggleHabit(habit.id)}
-                        >
-                          <div className="habit-card-header">
-                            <span className="habit-card-name">{habit.name}</span>
-                            <div className="habit-checkbox">
-                              {isSelected ? '✓' : ''}
-                            </div>
-                          </div>
-                          <span className="habit-card-desc">{habit.description}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Habits Save Bar */}
-              <div className="habits-save-bar">
-                <span className="habits-selected-count">
-                  Selected: <strong>{selectedIds.size}</strong> habit{selectedIds.size === 1 ? '' : 's'}
-                </span>
-                <button
-                  className="btn btn-primary"
-                  style={{ width: 'auto', marginTop: 0 }}
-                  onClick={handleSaveHabits}
-                  disabled={saving}
-                >
-                  {saving ? 'Saving...' : 'Save Habits'}
-                </button>
-              </div>
-            </>
-          )}
-          <div className="profile-field">
-            <span className="profile-field-label">Role</span>
-            <span className="profile-field-value">{u.role}</span>
+          <div className="user-chip hide-sm">
+            <span className="user-chip-name">{u.username}</span>
+            <span className="role-stamp">{u.role}</span>
           </div>
 
-          {u.phoneNumber && (
-            <div className="profile-field">
-              <span className="profile-field-label">Phone</span>
-              <span className="profile-field-value">{u.phoneNumber}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Profile Actions */}
-        <div className="profile-actions">
-          <button className="btn btn-ghost" onClick={handleLogout}>
-            ← Sign Out
+          <button type="button" className="btn-editorial-ghost btn-sm" onClick={handleLogout}>
+            Sign Out
           </button>
         </div>
-      </div>
+      </header>
+
+      {/* Main 12-Column Architectural Workspace */}
+      <main className="workspace-grid">
+        {/* Left Sticky Dossier Rail */}
+        <aside className="dossier-rail" aria-label="Resident dossier">
+          {/* Resident Pass Card */}
+          <section className="dossier-card">
+            <div className="dossier-card-top">
+              <span className="mono-caption">
+                {u.isPreview ? 'DEMO DOSSIER // PREVIEW' : 'DOSSIER // ACTIVE'}
+              </span>
+              <span className="role-stamp">{u.role}</span>
+            </div>
+
+            <div className="resident-identity">
+              {u.profilePic ? (
+                <img
+                  className="resident-avatar"
+                  src={u.profilePic}
+                  alt={u.username}
+                  onError={e => {
+                    ;(e.target as HTMLImageElement).style.display = 'none'
+                  }}
+                />
+              ) : (
+                <div className="resident-monogram" aria-hidden="true">
+                  {getInitials(u.username)}
+                </div>
+              )}
+
+              <div className="resident-meta">
+                <h1 className="resident-name">{u.username}</h1>
+                <p className="resident-email">{u.email}</p>
+              </div>
+            </div>
+
+            <dl className="dossier-specs">
+              <div className="spec-item">
+                <dt>HANDLE</dt>
+                <dd>{u.username}</dd>
+              </div>
+              <div className="spec-item">
+                <dt>DESIGNATION</dt>
+                <dd>{u.role}</dd>
+              </div>
+              {u.phoneNumber && (
+                <div className="spec-item">
+                  <dt>CONTACT</dt>
+                  <dd>{u.phoneNumber}</dd>
+                </div>
+              )}
+              <div className="spec-item">
+                <dt>VERIFICATION</dt>
+                <dd>{u.isPreview ? 'Preview Mode' : 'Google Verified'}</dd>
+              </div>
+            </dl>
+          </section>
+
+          {/* Living Rhythm Breakdown Card */}
+          <section className="rhythm-card">
+            <div className="rhythm-head">
+              <span className="eyebrow">RHYTHM BALANCE</span>
+              <span className="mono-caption">
+                {allHabits.length > 0 ? `${allHabits.length} CATALOG SPECS` : 'LOADING'}
+              </span>
+            </div>
+
+            <div className="rhythm-score-row">
+              <span className="rhythm-big-num">
+                {String(totalSelected).padStart(2, '0')}
+              </span>
+              <div className="rhythm-score-caption">
+                <strong>Active Living Traits</strong>
+                <span>
+                  {selectedPersonalCount} personal · {selectedReligiousCount} spiritual
+                </span>
+              </div>
+            </div>
+
+            <div className="proportion-bar" aria-label="Trait category balance">
+              <div
+                className="proportion-personal"
+                style={{ width: `${totalSelected > 0 ? personalRatio : 50}%` }}
+              />
+              <div
+                className="proportion-religious"
+                style={{ width: `${totalSelected > 0 ? religiousRatio : 50}%` }}
+              />
+            </div>
+
+            <div className="proportion-legend">
+              <span>
+                <i className="legend-dot is-personal" /> Personal ({selectedPersonalCount})
+              </span>
+              <span>
+                <i className="legend-dot is-religious" /> Religious ({selectedReligiousCount})
+              </span>
+            </div>
+
+            {selectedHabitsList.length > 0 ? (
+              <div className="curated-tags">
+                {selectedHabitsList.map(h => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    className="curated-tag"
+                    onClick={() => toggleHabit(h.id)}
+                    title={`Remove ${h.name}`}
+                  >
+                    <span>{h.name}</span>
+                    <span className="curated-tag-x" aria-hidden="true">
+                      ×
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="empty-rhythm-note">
+                Select traits from the catalog on the right to compose your living profile.
+              </p>
+            )}
+          </section>
+
+          {/* Propose Custom Habit */}
+          <section className="propose-card">
+            <button
+              type="button"
+              className="propose-toggle"
+              onClick={() => {
+                setShowProposeForm(prev => !prev)
+                setCreateError('')
+              }}
+              aria-expanded={showProposeForm}
+            >
+              <div>
+                <span className="eyebrow">CONTRIBUTE TO INDEX</span>
+                <div className="propose-toggle-title">Propose a custom habit</div>
+              </div>
+              <span className="propose-plus">{showProposeForm ? '−' : '+'}</span>
+            </button>
+
+            {showProposeForm && (
+              <form className="propose-form" onSubmit={handleCreateHabit}>
+                {createError && (
+                  <div className="editorial-alert is-error">{createError}</div>
+                )}
+
+                <div className="field-block">
+                  <label htmlFor="habit-name">Trait Name</label>
+                  <input
+                    id="habit-name"
+                    type="text"
+                    placeholder="e.g. Shared Weekend Cooking"
+                    value={newHabitName}
+                    onChange={e => setNewHabitName(e.target.value)}
+                    maxLength={60}
+                  />
+                </div>
+
+                <div className="field-block">
+                  <label htmlFor="habit-cat">Taxonomy</label>
+                  <div className="cat-radio-row" id="habit-cat">
+                    <button
+                      type="button"
+                      className={`cat-radio ${newHabitCategory === 'personal' ? 'is-active' : ''}`}
+                      onClick={() => setNewHabitCategory('personal')}
+                    >
+                      Personal
+                    </button>
+                    <button
+                      type="button"
+                      className={`cat-radio ${newHabitCategory === 'religious' ? 'is-active' : ''}`}
+                      onClick={() => setNewHabitCategory('religious')}
+                    >
+                      Religious
+                    </button>
+                  </div>
+                </div>
+
+                <div className="field-block">
+                  <label htmlFor="habit-desc">Description</label>
+                  <textarea
+                    id="habit-desc"
+                    rows={2}
+                    placeholder="Brief explanation of this household preference"
+                    value={newHabitDesc}
+                    onChange={e => setNewHabitDesc(e.target.value)}
+                    maxLength={140}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn-editorial-primary"
+                  disabled={creatingHabit}
+                >
+                  {creatingHabit ? 'Adding trait…' : 'Add Habit to Catalog'}
+                </button>
+              </form>
+            )}
+          </section>
+        </aside>
+
+        {/* Right Main Habits Matrix */}
+        <section className="habits-workspace" aria-label="Lifestyle and habits catalog">
+          <div className="matrix-header">
+            <div className="matrix-title-group">
+              <span className="eyebrow">CURATION MATRIX // LIVING STANDARDS</span>
+              <h2 className="matrix-title">Curate Your Living Rhythm</h2>
+              <p className="matrix-subtitle">
+                Choose the personal routines and religious observances that define your ideal
+                shared apartment. Roommate matching weights these specifications directly.
+              </p>
+            </div>
+
+            <div className="matrix-toolbar">
+              <div className="filter-tabs" role="tablist" aria-label="Filter habits by category">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === 'all'}
+                  className={`filter-tab ${filterMode === 'all' ? 'is-active' : ''}`}
+                  onClick={() => setFilterMode('all')}
+                >
+                  All Traits <span>{allHabits.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === 'personal'}
+                  className={`filter-tab ${filterMode === 'personal' ? 'is-active' : ''}`}
+                  onClick={() => setFilterMode('personal')}
+                >
+                  Personal <span>{personalAll.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === 'religious'}
+                  className={`filter-tab ${filterMode === 'religious' ? 'is-active' : ''}`}
+                  onClick={() => setFilterMode('religious')}
+                >
+                  Religious <span>{religiousAll.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === 'selected'}
+                  className={`filter-tab ${filterMode === 'selected' ? 'is-active' : ''}`}
+                  onClick={() => setFilterMode('selected')}
+                >
+                  Selected <span>{totalSelected}</span>
+                </button>
+              </div>
+
+              <div className="toolbar-controls">
+                <div className="search-wrap">
+                  <svg
+                    className="search-icon"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="M20 20l-3.5-3.5" />
+                  </svg>
+                  <input
+                    type="search"
+                    className="search-input"
+                    placeholder="Filter traits or keywords…"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    aria-label="Search habits"
+                  />
+                </div>
+
+                <div className="quick-actions">
+                  <button
+                    type="button"
+                    className="btn-link-subtle"
+                    onClick={applyRecommended}
+                  >
+                    + Recommended
+                  </button>
+                  {totalSelected > 0 && (
+                    <button
+                      type="button"
+                      className="btn-link-subtle"
+                      onClick={clearSelection}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {loadingHabits ? (
+            <div className="ledger-loading" aria-live="polite">
+              <div className="editorial-spinner" />
+              <span className="mono-caption">LOADING HABIT CATALOG…</span>
+            </div>
+          ) : filteredSections.length === 0 ? (
+            <div className="empty-ledger">
+              <span className="eyebrow">NO MATCHING SPECIFICATIONS</span>
+              <h3>Nothing matches your current filter</h3>
+              <p>
+                Adjust your search term or switch back to the full habit index to view all
+                available traits.
+              </p>
+              <button
+                type="button"
+                className="btn-editorial-ghost"
+                onClick={() => {
+                  setFilterMode('all')
+                  setSearchQuery('')
+                }}
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="ledger-stack">
+              {filteredSections.map(section => (
+                <section className="habit-ledger" key={section.key}>
+                  <div className="ledger-head">
+                    <div className="ledger-head-left">
+                      <span className="ledger-index">{section.index}</span>
+                      <div>
+                        <h3 className="ledger-title">{section.title}</h3>
+                        <p className="ledger-desc">{section.description}</p>
+                      </div>
+                    </div>
+                    <span className="ledger-counter">
+                      {section.selectedInSection} / {section.totalInSection} SELECTED
+                    </span>
+                  </div>
+
+                  <div className="specs-grid">
+                    {section.habits.map((habit, idx) => {
+                      const isSelected = selectedIds.has(habit.id)
+                      const catKey = getHabitCategoryKey(habit)
+                      return (
+                        <div
+                          key={habit.id}
+                          role="checkbox"
+                          aria-checked={isSelected}
+                          tabIndex={0}
+                          className={`habit-spec-card ${isSelected ? 'is-selected' : ''}`}
+                          onClick={() => toggleHabit(habit.id)}
+                          onKeyDown={e => {
+                            if (e.key === ' ' || e.key === 'Enter') {
+                              e.preventDefault()
+                              toggleHabit(habit.id)
+                            }
+                          }}
+                        >
+                          <div className="spec-card-top">
+                            <div className="spec-card-id">
+                              <span className="spec-num">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              <span className="spec-icon-wrap">
+                                <HabitIcon name={habit.name} category={catKey} size={18} />
+                              </span>
+                            </div>
+
+                            <span className={`spec-state ${isSelected ? 'is-active' : ''}`}>
+                              {isSelected ? 'ACTIVE ✓' : 'SELECT'}
+                            </span>
+                          </div>
+
+                          <div className="spec-card-body">
+                            <h4 className="spec-name">{habit.name}</h4>
+                            <p className="spec-desc">{habit.description}</p>
+                          </div>
+
+                          <div className="spec-card-foot">
+                            <span
+                              className={`cat-pill ${
+                                catKey === 'religious' ? 'cat-religious' : 'cat-personal'
+                              }`}
+                            >
+                              {catKey === 'religious'
+                                ? 'Religious'
+                                : catKey === 'personal'
+                                  ? 'Personal'
+                                  : 'Custom'}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+
+          {/* Sticky Command & Save Bar */}
+          <div className="save-dock">
+            <div className="save-dock-info">
+              <div className="save-dock-count">
+                <strong>{totalSelected}</strong> trait{totalSelected === 1 ? '' : 's'} in your
+                living dossier
+              </div>
+              <div className={`save-dock-status ${hasUnsavedChanges ? 'is-dirty' : ''}`}>
+                <span className="dock-dot" aria-hidden="true" />
+                {hasUnsavedChanges ? 'Unsaved adjustments' : 'Synced with profile'}
+              </div>
+            </div>
+
+            <div className="save-dock-actions">
+              {feedback && (
+                <div
+                  className={`dock-feedback ${
+                    feedback.type === 'success' ? 'is-success' : 'is-error'
+                  }`}
+                  role="status"
+                >
+                  {feedback.message}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn-editorial-primary"
+                onClick={handleSaveHabits}
+                disabled={saving}
+              >
+                {saving ? 'Saving Profile…' : 'Save Living Profile'}
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   )
 }
