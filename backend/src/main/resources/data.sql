@@ -141,3 +141,80 @@ INSERT INTO listing_media (list_id, resource_type, public_id, format, position, 
     (1, 'image', 'listings/1/cover', 'jpg', 0, TRUE),
     (2, 'image', 'listings/2/cover', 'jpg', 0, TRUE),
     (3, 'image', 'listings/3/cover', 'jpg', 0, TRUE);
+    list_id, image_url, location, list_user_id, available_spots, count_flags, location_id, governate_id
+) VALUES (
+             1,
+             ARRAY['https://rommies.app/listings/apt1_a.jpg', 'https://rommies.app/listings/apt1_b.jpg'],
+             'Camp Caesar, 3 Blocks from Engineering Faculty',
+             2, 2, 0, 1, 1
+         )
+ON CONFLICT (list_id) DO NOTHING;
+
+-- changeset team:2
+SELECT setval(
+    pg_get_serial_sequence('users', 'user_id'),
+    COALESCE((SELECT MAX(user_id) FROM users), 1),
+    EXISTS (SELECT 1 FROM users)
+);
+
+-- changeset team:3
+CREATE TABLE IF NOT EXISTS habits (
+    habit_id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS user_habits (
+    user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    habit_id INT NOT NULL REFERENCES habits(habit_id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, habit_id)
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    category_id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS habit_categories (
+    category_id INT NOT NULL REFERENCES categories(category_id) ON DELETE CASCADE,
+    habit_id INT NOT NULL REFERENCES habits(habit_id) ON DELETE CASCADE,
+    PRIMARY KEY (category_id, habit_id)
+);
+
+
+INSERT INTO categories (name) VALUES
+    ('personal'),
+    ('religious')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO habits (name, description) VALUES
+    ('Early Bird', 'Prefers waking up early in the morning'),
+    ('Night Owl', 'Stays active late into the night'),
+    ('Non-smoker', 'Does not smoke indoors or outdoors'),
+    ('Quiet Studying', 'Prefers a quiet environment for studying and working'),
+    ('Clean & Organized', 'Consistently keeps common areas tidy and clean'),
+    ('Pet Friendly', 'Loves animals and comfortable living with pets'),
+    ('Daily Prayers', 'Practices daily prayers and quiet reflection'),
+    ('Halal / Kosher Food', 'Follows religious dietary restrictions'),
+    ('Quiet Hours for Worship', 'Respects quiet times during prayer/worship'),
+    ('Fasting Observer', 'Observes religious fasting traditions')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO habit_categories (category_id, habit_id)
+SELECT c.category_id, h.habit_id
+FROM habits h
+JOIN categories c ON c.name = CASE
+    WHEN h.name IN (
+        'Early Bird',
+        'Night Owl',
+        'Non-smoker',
+        'Quiet Studying',
+        'Clean & Organized',
+        'Pet Friendly'
+    ) THEN 'personal'
+    WHEN h.name IN (
+        'Daily Prayers',
+        'Halal / Kosher Food',
+        'Quiet Hours for Worship',
+        'Fasting Observer'
+    ) THEN 'religious'
+END
+ON CONFLICT (category_id, habit_id) DO NOTHING;
