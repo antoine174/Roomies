@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 
 @Entity
 @Table(name = "listing_media")
@@ -16,20 +17,31 @@ import lombok.Setter;
 public class ListingMedia {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "media_id")
-    private long id;
+    private Long id;
 
-    @Column(name = "list_id")
+    @Column(name = "list_id", nullable = false)
     private Long listId;
 
-    private Short position;         // the display order of a listing’s photos
+    @Column(name = "resource_type", nullable = false, length = 20)
+    private String resourceType;
 
-    @Column(name = "public_id")
+    @Column(name = "public_id", nullable = false, unique = true)
     private String publicId;
 
+    @Column(length = 20)
     private String format;
 
-    @Column(name = "is_cover")
+    @Column(name = "size_bytes")
+    private Long bytes;
+
+    @Column(nullable = false)
+    private Short position = 0;
+
+    @Column(name = "is_cover", nullable = false)
     private boolean cover;
 
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private Instant createdAt;
 }

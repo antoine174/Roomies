@@ -21,12 +21,12 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
     left join ListingMedia m on m.listId = l.listId and m.cover = true
-    where l.status = com.rommies.enums.ListingStatus.APPROVED
+    where l.status in (com.rommies.enums.ListingStatus.APPROVED, com.rommies.enums.ListingStatus.PENDING)
     order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
     """,
     countQuery = """
     select count(l) from Listing l
-    where l.status = com.rommies.enums.ListingStatus.APPROVED
+    where l.status in (com.rommies.enums.ListingStatus.APPROVED, com.rommies.enums.ListingStatus.PENDING)
     """)
     Page<ListingCardRow> findHomeListings(Pageable pageable);
 

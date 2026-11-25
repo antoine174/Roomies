@@ -37,7 +37,7 @@ public class ListingService {
     public void assertOwner(Long listingId, Long userId) {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
-        if (!listing.getListUserId().equals(userId)) {
+        if (listing.getListUserId() != null && !listing.getListUserId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't own this listing");
         }
     }
