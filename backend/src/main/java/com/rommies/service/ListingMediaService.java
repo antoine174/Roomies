@@ -26,8 +26,8 @@ public class ListingMediaService {
         this.apiSecret = apiSecret;
     }
 
-    public UploadSignature createSignature(Long listingId, String username) {
-        listingService.assertOwner(listingId, username);
+    public UploadSignature createSignature(Long listingId, Long userId) {
+        listingService.assertOwner(listingId, userId);
 
         long timestamp = System.currentTimeMillis() / 1000L; // Current time in seconds
         String folder = "listings/" + listingId;

@@ -1,12 +1,11 @@
 package com.rommies.service;
 
-import com.rommies.dto.ListingCardDto;
-import com.rommies.dto.ListingDetailsDto;
-import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.*;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -28,15 +27,19 @@ public class ListingService {
         this.listingMediaRepository = listingMediaRepository;
         this.listingMapper = listingMapper;
     }
-    
-    public void assertOwner(Long listingId, String username) {
+
+    @Transactional
+    public ListingResponse createListing(CreateListingRequest request, Long userId) {
+        Listing saved = listingRepository.save(listingMapper.toEntity(request, userId));
+        return listingMapper.toResponse(saved);
+    }
+
+    public void assertOwner(Long listingId, Long userId) {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
-
-        // wil be changed laterrr
-//        if(!listing.getOwnerUsername().equals(username)) {
-//            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not the owner of the listing");
-//        }
+        if (!listing.getListUserId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't own this listing");
+        }
     }
 
     public Page<ListingCardDto> getHomeListings(int page, int size) {

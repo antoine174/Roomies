@@ -1,10 +1,9 @@
 package com.rommies.mapper;
 
-import com.rommies.dto.ListingCardDto;
-import com.rommies.dto.ListingCardRow;
-import com.rommies.dto.ListingDetailsDto;
-import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.*;
+import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
+import com.rommies.enums.ListingStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +16,32 @@ public class ListingMapper {
     private final String cloudName;
     public ListingMapper(@Value("${cloudinary.cloud-name:}") String cloudName) {
         this.cloudName = cloudName;
+    }
+
+    public Listing toEntity(CreateListingRequest r, Long listerId) {
+        Listing l = new Listing();
+        l.setTitle(r.title());
+        l.setLongitude(r.longitude());
+        l.setLatitude(r.latitude());
+        l.setRentalTerms(r.rentalTerms());
+        l.setAddressDetails(r.addressDetails());
+        l.setAreaId(r.areaId());
+        l.setPrice(r.price());
+        l.setCapacity(r.capacity());
+        l.setBeds(r.beds());
+        l.setAvailableSpots(r.availableSpots());
+        l.setAvailableFrom(r.availableFrom());
+        l.setType(r.type());
+        l.setGenderRestriction(r.genderRestriction());
+        l.setListUserId(listerId);                 // from the logged-in user, never the client
+        l.setStatus(ListingStatus.PENDING);      // moderation starts here
+        l.setCountFlags(0);
+        return l;
+    }
+
+    public ListingResponse toResponse(Listing l) {
+        return new ListingResponse(l.getListId(), l.getTitle(), l.getPrice(), l.getCapacity(),
+                l.getAvailableSpots(), l.getType(), l.getStatus());
     }
 
     public ListingCardDto toCard(ListingCardRow r) {
