@@ -1,7 +1,6 @@
 package com.rommies.controller;
 
 import com.rommies.dto.AuthenticationDto;
-import com.rommies.entity.User;
 import com.rommies.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,6 +28,18 @@ public class UserController {
         return userService.signup(authenticationDto);
     }
 
+    @GetMapping("/habits")
+    public ResponseEntity<?> getCurrentUserHabits(@AuthenticationPrincipal AuthenticationDto authenticationDto) {
+        return userService.getCurrentUserHabits(authenticationDto);
+    }
+
+    @PutMapping("/habits")
+    public ResponseEntity<?> updateCurrentUserHabits(
+            @AuthenticationPrincipal AuthenticationDto authenticationDto,
+            @RequestBody List<Long> habitIds) {
+        return userService.updateCurrentUserHabits(authenticationDto, habitIds);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> getUser(@PathVariable Long id) {
         return userService.getUser(id);
@@ -43,5 +54,4 @@ public class UserController {
     public ResponseEntity<?> updateUserHabits(@PathVariable Long id, @RequestBody List<Long> habitIds) {
         return userService.updateUserHabits(id, habitIds);
     }
-  
 }

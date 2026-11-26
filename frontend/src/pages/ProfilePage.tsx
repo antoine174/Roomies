@@ -7,11 +7,14 @@ import {
   type User,
   type Habit,
   getAllHabits,
+  getCurrentUserHabits,
   updateUserHabits,
   createHabit,
 } from '../api'
 import HabitIcon from '../components/HabitIcon'
+import ListingsStudio from '../components/ListingsStudio'
 
+type WorkspaceSection = 'habits' | 'browse-listings' | 'publish-listing'
 type FilterMode = 'all' | 'personal' | 'religious' | 'selected'
 
 interface CategorySectionConfig {
@@ -123,6 +126,7 @@ export default function ProfilePage() {
     message: string
   } | null>(null)
 
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>('habits')
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -138,9 +142,18 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true
-    getAllHabits()
-      .then(habits => {
-        if (active) setAllHabits(habits)
+    Promise.all([
+      getAllHabits(),
+      u?.isPreview ? Promise.resolve(null) : getCurrentUserHabits(),
+    ])
+      .then(([habits, userHabits]) => {
+        if (!active) return
+        setAllHabits(habits)
+        if (userHabits && userHabits.length > 0) {
+          const ids = new Set(userHabits.map(h => h.id))
+          setSelectedIds(ids)
+          setSavedIds(new Set(ids))
+        }
       })
       .finally(() => {
         if (active) setLoadingHabits(false)
@@ -148,7 +161,7 @@ export default function ProfilePage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [u?.isPreview])
 
   function toggleHabit(id: number) {
     setSelectedIds(prev => {
@@ -191,9 +204,9 @@ export default function ProfilePage() {
     const selectedHabitObjects = allHabits.filter(h => selectedIds.has(h.id))
 
     try {
-      if (u?.id && !u.isPreview) {
-        const updatedUser = await updateUserHabits(u.id, Array.from(selectedIds))
-        setUser({ ...u, ...updatedUser, habits: updatedUser.habits ?? selectedHabitObjects })
+      if (!u?.isPreview) {
+        const updatedHabits = await updateUserHabits(Array.from(selectedIds))
+        setUser({ ...u, habits: updatedHabits.length > 0 ? updatedHabits : selectedHabitObjects })
       } else {
         setUser({ ...u, habits: selectedHabitObjects })
       }
@@ -344,7 +357,33 @@ export default function ProfilePage() {
         <div className="masthead-left">
           <span className="wordmark">Rommies</span>
           <span className="masthead-divider" aria-hidden="true" />
-          <span className="mono-tag hide-sm">RESIDENT DOSSIER / LIFESTYLE &amp; HABITS</span>
+          <nav className="workspace-nav" aria-label="Workspace sections">
+            <button
+              type="button"
+              className={`workspace-nav-btn ${activeSection === 'habits' ? 'is-active' : ''}`}
+              onClick={() => setActiveSection('habits')}
+            >
+              01 · Lifestyle &amp; Habits
+            </button>
+            <button
+              type="button"
+              className={`workspace-nav-btn ${
+                activeSection === 'browse-listings' ? 'is-active' : ''
+              }`}
+              onClick={() => setActiveSection('browse-listings')}
+            >
+              02 · Residences Directory
+            </button>
+            <button
+              type="button"
+              className={`workspace-nav-btn ${
+                activeSection === 'publish-listing' ? 'is-active' : ''
+              }`}
+              onClick={() => setActiveSection('publish-listing')}
+            >
+              03 · Publish Residence
+            </button>
+          </nav>
         </div>
 
         <div className="masthead-right">
@@ -576,7 +615,15 @@ export default function ProfilePage() {
           </section>
         </aside>
 
-        {/* Right Main Habits Matrix */}
+        {/* Right Main Column: Habits Matrix or Listings Studio */}
+        {activeSection !== 'habits' ? (
+          <ListingsStudio
+            mode={activeSection === 'publish-listing' ? 'publish' : 'browse'}
+            onSwitchMode={m =>
+              setActiveSection(m === 'publish' ? 'publish-listing' : 'browse-listings')
+            }
+          />
+        ) : (
         <section className="habits-workspace" aria-label="Lifestyle and habits catalog">
           <div className="matrix-header">
             <div className="matrix-title-group">
@@ -817,6 +864,7 @@ export default function ProfilePage() {
             </div>
           </div>
         </section>
+        )}
       </main>
     </div>
   )

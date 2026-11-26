@@ -14,8 +14,6 @@ export interface Habit {
 }
 
 export interface User {
-  id?: number
-  firebaseUid?: string
   username: string
   email: string
   role: string
@@ -23,6 +21,86 @@ export interface User {
   phoneNumber?: string
   habits?: Habit[]
   isPreview?: boolean
+}
+
+export type ListingType = 'SHARED_ROOM' | 'PRIVATE_ROOM' | 'APARTMENT'
+export type GenderRestriction = 'MALE' | 'FEMALE' | 'ANY'
+export type ListingStatus = 'PENDING' | 'APPROVED' | 'DECLINED'
+
+export interface ListingCardDto {
+  id: number
+  title: string
+  price: number
+  capacity: number
+  beds?: number | null
+  availableSpots: number
+  available: boolean
+  availableFrom?: string | null
+  type: ListingType
+  genderRestriction: GenderRestriction
+  governateName?: string | null
+  areaName?: string | null
+  coverUrl?: string | null
+}
+
+export interface ListingDetailsDto extends Omit<ListingCardDto, 'coverUrl'> {
+  rentalTerms?: string | null
+  addressDetails?: string | null
+  longitude: number
+  latitude: number
+  imageUrls: string[]
+}
+
+export interface PageResponse<T> {
+  content: T[]
+  number?: number
+  size?: number
+  totalElements?: number
+  totalPages?: number
+}
+
+export interface CreateListingPayload {
+  title: string
+  longitude: number
+  latitude: number
+  rentalTerms: string | null
+  addressDetails: string | null
+  areaId: number | null
+  price: number
+  capacity: number
+  beds: number | null
+  availableSpots: number
+  availableFrom: string | null
+  type: ListingType
+  genderRestriction: GenderRestriction
+}
+
+export interface CreatedListingResponse {
+  id: number
+  title: string
+  price: number
+  capacity: number
+  availableSpots: number
+  type: ListingType
+  status: ListingStatus
+}
+
+export interface UploadSignature {
+  timestamp: number
+  uploadPreset: string
+  folder: string
+  signature: string
+  apiKey?: string
+  apikey?: string
+  cloudName: string
+}
+
+export interface CloudinaryUploadResult {
+  public_id: string
+  resource_type: string
+  format?: string
+  bytes: number
+  secure_url?: string
 }
 
 export const FALLBACK_HABITS: Habit[] = [
@@ -128,7 +206,7 @@ export function getMergedFallbackHabits(): Habit[] {
   return [...FALLBACK_HABITS, ...extras]
 }
 
-const BASE = 'http://localhost:8080'
+const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
@@ -211,28 +289,6 @@ export async function createHabit(payload: {
       const msg = await res.text().catch(() => '')
       throw new Error(msg || `A habit named "${payload.name}" already exists.`)
     }
-    if (res.status === 401 || res.status === 403) {
-      // Unauthenticated local session: persist locally so the UI works seamlessly
-      const all = getMergedFallbackHabits()
-      if (all.some(h => h.name.toLowerCase() === payload.name.trim().toLowerCase())) {
-        throw new Error(`A habit named "${payload.name}" already exists.`)
-      }
-      const nextId = all.reduce((m, h) => Math.max(m, h.id), 10) + 1
-      const localHabit: Habit = {
-        id: nextId,
-        name: payload.name.trim(),
-        description: payload.description.trim(),
-        category: payload.category,
-        categories: [
-          {
-            categoryId: payload.category === 'personal' ? 1 : 2,
-            name: payload.category,
-          },
-        ],
-      }
-      saveStoredCustomHabit(localHabit)
-      return localHabit
-    }
     if (!res.ok) {
       const msg = await res.text().catch(() => '')
       throw new Error(msg || `Could not create habit (${res.status})`)
@@ -261,9 +317,19 @@ export async function createHabit(payload: {
   }
 }
 
-export async function updateUserHabits(userId: number, habitIds: number[]): Promise<User> {
+export async function getCurrentUserHabits(): Promise<Habit[]> {
   const authHeaders = await getAuthHeaders()
-  const res = await fetch(`${BASE}/users/${userId}/habits`, {
+  if (!authHeaders.Authorization) return []
+  const res = await fetch(`${BASE}/users/habits`, {
+    headers: { ...authHeaders },
+  })
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function updateUserHabits(habitIds: number[]): Promise<Habit[]> {
+  const authHeaders = await getAuthHeaders()
+  const res = await fetch(`${BASE}/users/habits`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -273,4 +339,133 @@ export async function updateUserHabits(userId: number, habitIds: number[]): Prom
   })
   if (!res.ok) throw new Error('Failed to update habits')
   return res.json()
+}
+
+// ─── Listings API ───────────────────────────────────────────────────────────
+
+export async function getListings(
+  page = 0,
+  size = 12
+): Promise<PageResponse<ListingCardDto>> {
+  const authHeaders = await getAuthHeaders()
+  const res = await fetch(`${BASE}/listings?page=${page}&size=${size}`, {
+    headers: { ...authHeaders },
+  })
+  if (!res.ok) {
+    const msg = await res.text().catch(() => '')
+    throw new Error(msg || `Failed to load listings (${res.status})`)
+  }
+  return res.json()
+}
+
+export async function getListingDetails(id: number): Promise<ListingDetailsDto> {
+  const authHeaders = await getAuthHeaders()
+  const res = await fetch(`${BASE}/listings/${id}`, {
+    headers: { ...authHeaders },
+  })
+  if (!res.ok) {
+    const msg = await res.text().catch(() => '')
+    throw new Error(msg || `Failed to load listing #${id} (${res.status})`)
+  }
+  return res.json()
+}
+
+export async function createListing(
+  payload: CreateListingPayload
+): Promise<CreatedListingResponse> {
+  const authHeaders = await getAuthHeaders()
+  const res = await fetch(`${BASE}/listings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    const msg = await res.text().catch(() => '')
+    throw new Error(msg || `Failed to create listing (${res.status})`)
+  }
+  return res.json()
+}
+
+export async function uploadListingMediaFile(
+  listingId: number,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<CloudinaryUploadResult> {
+  const isImage = file.type.startsWith('image/')
+  const isVideo = file.type.startsWith('video/')
+  if (!isImage && !isVideo) {
+    throw new Error(`${file.name}: Only images and videos are supported.`)
+  }
+
+  const authHeaders = await getAuthHeaders()
+
+  // 1. Request signed upload params from backend
+  const sigRes = await fetch(`${BASE}/listings/${listingId}/upload-signature`, {
+    method: 'POST',
+    headers: { ...authHeaders },
+  })
+  if (!sigRes.ok) {
+    const msg = await sigRes.text().catch(() => '')
+    throw new Error(msg || `Could not sign upload (${sigRes.status})`)
+  }
+  const sig: UploadSignature = await sigRes.json()
+
+  // 2. Upload file directly to Cloudinary
+  const uploaded = await new Promise<CloudinaryUploadResult>((resolve, reject) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('api_key', sig.apiKey ?? sig.apikey ?? '')
+    form.append('timestamp', String(sig.timestamp))
+    form.append('signature', sig.signature)
+    form.append('upload_preset', sig.uploadPreset)
+    form.append('folder', sig.folder)
+
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`)
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+    xhr.onload = () => {
+      let data: Record<string, unknown> = {}
+      try {
+        data = JSON.parse(xhr.responseText) as Record<string, unknown>
+      } catch {
+        // ignore parse errors
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data as unknown as CloudinaryUploadResult)
+      } else {
+        const errMsg = (data.error as { message?: string } | undefined)?.message
+        reject(new Error(errMsg || `Cloudinary upload failed (${xhr.status})`))
+      }
+    }
+    xhr.onerror = () => reject(new Error('Network error uploading to Cloudinary'))
+    xhr.send(form)
+  })
+
+  // 3. Persist media metadata in backend
+  const saveRes = await fetch(`${BASE}/listings/${listingId}/media`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify({
+      publicId: uploaded.public_id,
+      resourceType: uploaded.resource_type,
+      format: uploaded.format,
+      bytes: uploaded.bytes,
+    }),
+  })
+  if (!saveRes.ok) {
+    const msg = await saveRes.text().catch(() => '')
+    throw new Error(msg || `Failed to save media metadata (${saveRes.status})`)
+  }
+
+  return uploaded
 }

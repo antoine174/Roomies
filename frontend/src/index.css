@@ -1563,6 +1563,245 @@ textarea {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   WORKSPACE SECTION NAV & CO-LIVING LISTINGS STUDIO
+   ═══════════════════════════════════════════════════════════════════════════ */
+.workspace-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.workspace-nav-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.workspace-nav-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.workspace-nav-btn.is-active {
+  background: var(--bg-ink);
+  color: var(--bg-surface);
+}
+
+.matrix-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.listings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+}
+
+.listing-arch-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.15s ease, box-shadow 0.16s ease;
+}
+
+.listing-arch-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+
+.listing-visual {
+  position: relative;
+  height: 168px;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(196, 85, 45, 0.18), transparent 60%),
+    linear-gradient(135deg, #e7e0d3 0%, #d8cfc0 100%);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.listing-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.listing-visual-overlay {
+  position: absolute;
+  inset: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.listing-index-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(250, 248, 244, 0.92);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.listing-arch-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.listing-loc-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.listing-arch-title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.listing-arch-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.listing-price-block {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.listing-price-num {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.listing-detail-drawer,
+.publish-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.detail-specs-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+}
+
+.detail-specs-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.detail-terms {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.publish-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.publish-form-grid .span-2 {
+  grid-column: span 2;
+}
+
+.editorial-select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 13.5px;
+}
+
+.select-pill {
+  width: auto;
+  border-radius: 999px;
+  padding: 7px 14px;
+}
+
+.publish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.upload-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upload-progress-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.upload-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.upload-err {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    RESPONSIVE BREAKPOINTS
    ═══════════════════════════════════════════════════════════════════════════ */
 @media (max-width: 1024px) {

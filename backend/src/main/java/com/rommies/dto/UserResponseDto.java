@@ -1,16 +1,18 @@
 package com.rommies.dto;
+
 import com.rommies.enums.Role;
+
 public class UserResponseDto {
   private String username;
   private String email;
   private Role role;
 
-  public UserResponseDto( String username, String email, Role Role) {
+  public UserResponseDto(String username, String email, Role role) {
     this.username = username;
     this.email = email;
-    this.role = Role;
+    this.role = role;
   }
-
+  
 
   public String getUsername() {
     return username;

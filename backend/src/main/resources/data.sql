@@ -1,3 +1,6 @@
+-- liquibase formatted sql
+-- changeset team:1
+
 -- ==========================================
 -- 1. CREATE TABLES (THE SCHEMA)
 -- ==========================================
@@ -99,7 +102,8 @@ INSERT INTO area (area_name, governate_id) VALUES
 INSERT INTO users (user_id, firebase_uid, username, email, role, profile_pic, phone_number) VALUES
                                                                                                 (1, 'firebase_uid_admin_1', 'sys_admin', 'admin@rommies.com', 'ADMIN', 'https://rommies.app/pics/admin.jpg', '+201111111111'),
                                                                                                 (2, 'firebase_uid_lister_2', 'philopater_lister', 'host@rommies.com', 'LISTER', 'https://rommies.app/pics/user2.jpg', '+201147608699'),
-                                                                                                (3, 'firebase_uid_seeker_3', 'student_seeker', 'student@rommies.com', 'SEEKER', 'https://rommies.app/pics/user3.jpg', '+201000000000')
+                                                                                                (3, 'firebase_uid_seeker_3', 'student_seeker', 'student@rommies.com', 'SEEKER', 'https://rommies.app/pics/user3.jpg', '+201000000000'),
+                                                                                                (4, '6UdmzuemrkQxoPInAJ2YIyqkiIc2', 'sobhyantoine', 'sobhyantoine@gmail.com', 'LISTER', 'https://rommies.app/pics/user4.jpg', '+201200000000')
 ON CONFLICT (user_id) DO NOTHING;
 SELECT setval(pg_get_serial_sequence('users', 'user_id'),
               (SELECT MAX(user_id) FROM users));
@@ -109,7 +113,8 @@ INSERT INTO admin (user_id) VALUES
 ON CONFLICT (user_id) DO NOTHING;
 
 INSERT INTO lister (user_id, gov_id_image, count_flags, gestures_images) VALUES
-    (2, 'https://rommies.app/docs/govid_123.jpg', 0, ARRAY['https://rommies.app/docs/gesture1.jpg', 'https://rommies.app/docs/gesture2.jpg'])
+    (2, 'https://rommies.app/docs/govid_123.jpg', 0, ARRAY['https://rommies.app/docs/gesture1.jpg', 'https://rommies.app/docs/gesture2.jpg']),
+    (4, 'https://rommies.app/docs/govid_4.jpg', 0, ARRAY['https://rommies.app/docs/gesture1.jpg'])
 ON CONFLICT (user_id) DO NOTHING;
 
 INSERT INTO seeker (user_id, count_flags, lifestyle_habits) VALUES
@@ -141,14 +146,6 @@ INSERT INTO listing_media (list_id, resource_type, public_id, format, position, 
     (1, 'image', 'listings/1/cover', 'jpg', 0, TRUE),
     (2, 'image', 'listings/2/cover', 'jpg', 0, TRUE),
     (3, 'image', 'listings/3/cover', 'jpg', 0, TRUE);
-    list_id, image_url, location, list_user_id, available_spots, count_flags, location_id, governate_id
-) VALUES (
-             1,
-             ARRAY['https://rommies.app/listings/apt1_a.jpg', 'https://rommies.app/listings/apt1_b.jpg'],
-             'Camp Caesar, 3 Blocks from Engineering Faculty',
-             2, 2, 0, 1, 1
-         )
-ON CONFLICT (list_id) DO NOTHING;
 
 -- changeset team:2
 SELECT setval(

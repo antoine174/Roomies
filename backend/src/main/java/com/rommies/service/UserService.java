@@ -1,16 +1,12 @@
 package com.rommies.service;
 
-import com.rommies.entity.Habits;
-import com.rommies.entity.User;
-import com.rommies.repository.HabitsRepository;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseAuthException;
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.UserResponseDto;
+import com.rommies.entity.Habits;
 import com.rommies.entity.User;
 import com.rommies.enums.Role;
+import com.rommies.repository.HabitsRepository;
 import com.rommies.repository.UserRepository;
-import com.rommies.enums.Role;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -30,10 +26,13 @@ public class UserService {
     }
 
     public ResponseEntity<?> login(AuthenticationDto authenticationDto) {
+        if (authenticationDto == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
         User user = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).orElse(null);
 
         if (user != null) {
-            UserResponseDto userResponse = new UserResponseDto( user.getUsername(), user.getEmail(), user.getRole());
+            UserResponseDto userResponse = new UserResponseDto(user.getUsername(), user.getEmail(), user.getRole());
             return ResponseEntity.ok(userResponse);
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
@@ -41,6 +40,9 @@ public class UserService {
     }
 
     public ResponseEntity<?> signup(AuthenticationDto authenticationDto) {
+        if (authenticationDto == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
         if (userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("Account already exists. Please sign in instead.");
@@ -60,6 +62,30 @@ public class UserService {
         return ResponseEntity.ok(userResponse);
     }
 
+    public ResponseEntity<?> getCurrentUserHabits(AuthenticationDto authenticationDto) {
+        if (authenticationDto == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
+        return userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid())
+                .<ResponseEntity<?>>map(user -> ResponseEntity.ok(user.getHabits()))
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found"));
+    }
+
+    public ResponseEntity<?> updateCurrentUserHabits(AuthenticationDto authenticationDto, List<Long> habitIds) {
+        if (authenticationDto == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
+        Optional<User> userOpt = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
+        }
+        User user = userOpt.get();
+        List<Habits> selected = habitsRepository.findAllById(habitIds);
+        user.setHabits(selected);
+        User saved = userRepository.save(user);
+        return ResponseEntity.ok(saved.getHabits());
+    }
+
     public ResponseEntity<?> getUserHabits(Long id) {
         return userRepository.findById(id)
                 .map(user -> ResponseEntity.ok(user.getHabits()))
@@ -75,14 +101,14 @@ public class UserService {
         List<Habits> selected = habitsRepository.findAllById(habitIds);
         user.setHabits(selected);
         User saved = userRepository.save(user);
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(saved.getHabits());
     }
 
     public ResponseEntity<?> getUser(Long id) {
         User user = userRepository.findById(id).orElse(null);
 
         if (user != null) {
-            UserResponseDto userResponse = new UserResponseDto( user.getUsername(), user.getEmail(), user.getRole());
+            UserResponseDto userResponse = new UserResponseDto(user.getUsername(), user.getEmail(), user.getRole());
             return ResponseEntity.ok(userResponse);
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
