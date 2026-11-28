@@ -26,7 +26,7 @@ export default function App() {
           <Route
             path="/upload"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute disallowedRoles={['SEEKER']}>
                 <UploadListingPage />
               </ProtectedRoute>
             }

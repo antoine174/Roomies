@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
 import type {
   GenderRestriction,
@@ -35,6 +36,8 @@ function formatGender(g: GenderRestriction): string {
 }
 
 export default function HomePage() {
+  const { user } = useAuth()
+  const canUpload = user?.role !== 'SEEKER'
   const [page, setPage] = useState(0)
   const [pageData, setPageData] = useState<PageResponse<ListingCardDto> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -102,9 +105,11 @@ export default function HomePage() {
                 listing details.
               </p>
             </div>
-            <Link to="/upload" className="btn-editorial-primary">
-              + Upload Listing
-            </Link>
+            {canUpload && (
+              <Link to="/upload" className="btn-editorial-primary">
+                + Upload Listing
+              </Link>
+            )}
           </div>
         </section>
 
@@ -129,10 +134,12 @@ export default function HomePage() {
           <div className="empty-box">
             <span className="eyebrow">EMPTY DIRECTORY</span>
             <h2>No listings available yet</h2>
-            <p>Be the first to publish a listing.</p>
-            <Link to="/upload" className="btn-editorial-primary">
-              Upload Listing
-            </Link>
+            <p>{canUpload ? 'Be the first to publish a listing.' : 'Check back soon for new listings.'}</p>
+            {canUpload && (
+              <Link to="/upload" className="btn-editorial-primary">
+                Upload Listing
+              </Link>
+            )}
           </div>
         ) : (
           <>

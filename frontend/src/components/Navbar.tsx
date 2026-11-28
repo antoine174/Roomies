@@ -32,12 +32,14 @@ export default function Navbar() {
           >
             Listings
           </NavLink>
-          <NavLink
-            to="/upload"
-            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
-          >
-            Upload Listing
-          </NavLink>
+          {user?.role !== 'SEEKER' && (
+            <NavLink
+              to="/upload"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Upload Listing
+            </NavLink>
+          )}
           <NavLink
             to="/profile"
             className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
