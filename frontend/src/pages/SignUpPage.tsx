@@ -1,5 +1,5 @@
-import AuthLayout from '../components/AuthLayout'
+import AuthShell from '../components/AuthShell'
 
 export default function SignUpPage() {
-  return <AuthLayout mode="signup" />
+  return <AuthShell mode="signup" />
 }
