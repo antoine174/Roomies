@@ -1,34 +1,34 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useState,
-  useCallback,
   type ReactNode,
 } from 'react'
-import { type User } from './api'
+import type { UserProfile } from '../types/user'
 
 const STORAGE_KEY = 'rommies_user'
 
-function loadStoredUser(): User | null {
+function loadStoredUser(): UserProfile | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as User) : null
+    return raw ? (JSON.parse(raw) as UserProfile) : null
   } catch {
     return null
   }
 }
 
 interface AuthContextValue {
-  user: User | null
-  setUser: (user: User | null) => void
+  user: UserProfile | null
+  setUser: (user: UserProfile | null) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUserState] = useState<User | null>(loadStoredUser)
+  const [user, setUserState] = useState<UserProfile | null>(loadStoredUser)
 
-  const setUser = useCallback((next: User | null) => {
+  const setUser = useCallback((next: UserProfile | null) => {
     setUserState(next)
     try {
       if (next) {
@@ -48,7 +48,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** Returns the auth context. Throws if used outside <AuthProvider>. */
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth must be used within <AuthProvider>')
