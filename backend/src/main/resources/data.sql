@@ -215,3 +215,22 @@ JOIN categories c ON c.name = CASE
     ) THEN 'religious'
 END
 ON CONFLICT (category_id, habit_id) DO NOTHING;
+
+
+-- changeset team:4
+CREATE TABLE IF NOT EXISTS booking_requests (
+    request_id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    list_id BIGINT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
+    people_count INT NOT NULL CHECK (people_count > 0),
+    end_date DATE NOT NULL,
+    renewable BOOLEAN NOT NULL DEFAULT FALSE,
+    requested_at TIMESTAMP NOT NULL DEFAULT now(),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED')),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_request_per_user_listing
+    ON booking_requests (user_id, list_id)
+    WHERE is_active = TRUE;
