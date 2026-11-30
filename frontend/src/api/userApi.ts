@@ -1,0 +1,36 @@
+import { apiRequest } from './client'
+import type { UserProfile } from '../types/user'
+import type { Habit } from '../types/habit'
+
+/**
+ * Talks to backend UserController (/users)
+ */
+
+/** POST /users/signup — 200 OK | 409 Conflict */
+export function signupWithToken(idToken: string): Promise<UserProfile> {
+  return apiRequest<UserProfile>('/users/signup', {
+    method: 'POST',
+    token: idToken,
+  })
+}
+
+/** POST /users/login — 200 OK | 404 Not Found */
+export function loginWithToken(idToken: string): Promise<UserProfile> {
+  return apiRequest<UserProfile>('/users/login', {
+    method: 'POST',
+    token: idToken,
+  })
+}
+
+/** GET /users/habits — returns habits for authenticated user */
+export function getMyHabits(): Promise<Habit[]> {
+  return apiRequest<Habit[]>('/users/habits')
+}
+
+/** PUT /users/habits — updates habits for authenticated user */
+export function updateMyHabits(habitIds: number[]): Promise<Habit[]> {
+  return apiRequest<Habit[]>('/users/habits', {
+    method: 'PUT',
+    body: habitIds,
+  })
+}
