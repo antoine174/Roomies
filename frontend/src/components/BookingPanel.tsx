@@ -44,7 +44,9 @@ export default function BookingPanel({
   onClose,
 }: BookingPanelProps) {
   const { user } = useAuth()
-  const isSeeker = user?.role === 'SEEKER'
+  const canUseListerDashboard = user?.role !== 'SEEKER'
+  const [viewMode, setViewMode] = useState<'seeker' | 'lister'>('seeker')
+  const isSeeker = viewMode === 'seeker'
 
   // Seeker state
   const [myRequest, setMyRequest] = useState<BookingRequestDto | null>(null)
@@ -57,11 +59,35 @@ export default function BookingPanel({
 
   // Lister state
   const [listingRequests, setListingRequests] = useState<BookingRequestDto[]>([])
-  const [loadingLister, setLoadingLister] = useState(!isSeeker)
+  const [loadingLister, setLoadingLister] = useState(false)
   const [isOwner, setIsOwner] = useState(false)
   const [processingId, setProcessingId] = useState<number | null>(null)
 
   const [feedback, setFeedback] = useState<PanelFeedback | null>(null)
+
+  useEffect(() => {
+    let active = true
+    if (!canUseListerDashboard) return
+
+    getListingBookingRequests(listing.id)
+      .then(reqs => {
+        if (!active) return
+        setIsOwner(true)
+        setListingRequests(reqs)
+      })
+      .catch(err => {
+        if (!active) return
+        const status = (err as { status?: number })?.status
+        if (status === 403) {
+          setIsOwner(false)
+          setListingRequests([])
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [canUseListerDashboard, listing.id])
 
   useEffect(() => {
     let active = true
@@ -301,9 +327,20 @@ export default function BookingPanel({
             <span className="eyebrow">BOOKING // YOUR REQUEST</span>
             <h3 className="booking-studio-title">Reserve a Spot</h3>
           </div>
-          <Link to="/bookings" className="btn-editorial-ghost btn-sm">
-            My Bookings →
-          </Link>
+          <div className="booking-head-actions">
+            {canUseListerDashboard && isOwner && (
+              <button
+                type="button"
+                className="btn-editorial-primary btn-sm"
+                onClick={() => setViewMode('lister')}
+              >
+                Manage Requests
+              </button>
+            )}
+            <Link to="/bookings" className="btn-editorial-ghost btn-sm">
+              My Bookings →
+            </Link>
+          </div>
         </div>
 
         {feedback && (
@@ -535,6 +572,13 @@ export default function BookingPanel({
           </h3>
         </div>
         <div className="booking-head-actions">
+          <button
+            type="button"
+            className="btn-editorial-ghost btn-sm"
+            onClick={() => setViewMode('seeker')}
+          >
+            Back to My Request
+          </button>
           {isOwner && (
             <button
               type="button"
