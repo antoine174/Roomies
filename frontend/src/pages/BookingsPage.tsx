@@ -38,7 +38,9 @@ function getInitials(name: string): string {
 
 export default function BookingsPage() {
   const { user } = useAuth()
-  const isSeeker = user?.role === 'SEEKER'
+  const canUseListerDashboard = user?.role !== 'SEEKER'
+  const [listerDashboard, setListerDashboard] = useState(false)
+  const isSeeker = user?.role === 'SEEKER' || !listerDashboard
 
   const [requests, setRequests] = useState<BookingRequestDto[]>([])
   const [knownListings, setKnownListings] = useState<Array<{ listId: number; title: string }>>([])
@@ -261,6 +263,32 @@ export default function BookingsPage() {
             </div>
 
             <div className="booking-head-actions">
+              {canUseListerDashboard && isSeeker && (
+                <button
+                  type="button"
+                  className="btn-editorial-primary btn-sm"
+                  onClick={() => {
+                    setSelectedListingId(null)
+                    setStatusFilter('ALL')
+                    setListerDashboard(true)
+                  }}
+                >
+                  See My Listings
+                </button>
+              )}
+              {canUseListerDashboard && !isSeeker && (
+                <button
+                  type="button"
+                  className="btn-editorial-primary btn-sm"
+                  onClick={() => {
+                    setSelectedListingId(null)
+                    setStatusFilter('ALL')
+                    setListerDashboard(false)
+                  }}
+                >
+                  Back to My Bookings
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-editorial-ghost btn-sm"
