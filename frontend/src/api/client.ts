@@ -18,7 +18,7 @@ export async function getAuthHeaders(explicitToken?: string): Promise<Record<str
 export async function apiRequest<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     body?: unknown
     token?: string
   } = {}

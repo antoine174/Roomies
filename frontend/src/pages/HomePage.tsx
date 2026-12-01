@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import BookingPanel, { type BookingTargetListing } from '../components/BookingPanel'
 import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
 import type {
@@ -37,6 +38,9 @@ function formatGender(g: GenderRestriction): string {
 
 export default function HomePage() {
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedListingParam = searchParams.get('listing')
+  const detailsPanelRef = useRef<HTMLElement | null>(null)
   const canUpload = user?.role !== 'SEEKER'
   const [page, setPage] = useState(0)
   const [pageData, setPageData] = useState<PageResponse<ListingCardDto> | null>(null)
@@ -46,6 +50,44 @@ export default function HomePage() {
   const [details, setDetails] = useState<ListingDetailsDto | null>(null)
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [detailsError, setDetailsError] = useState('')
+  const [bookingTarget, setBookingTarget] = useState<BookingTargetListing | null>(null)
+
+  useEffect(() => {
+    if (!bookingTarget) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setBookingTarget(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [bookingTarget])
+
+  useEffect(() => {
+    if (!requestedListingParam) return
+    const id = Number(requestedListingParam)
+    if (!Number.isInteger(id) || id <= 0) return
+
+    let active = true
+    getListingDetails(id)
+      .then(dto => {
+        if (!active) return
+        setDetails(dto)
+        setDetailsError('')
+        requestAnimationFrame(() => {
+          detailsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        })
+      })
+      .catch(() => {
+        if (!active) return
+        setDetails(null)
+        setDetailsError("Can't open a post")
+      })
+
+    return () => {
+      active = false
+    }
+  }, [requestedListingParam])
 
   useEffect(() => {
     let active = true
@@ -78,12 +120,60 @@ export default function HomePage() {
     try {
       const dto = await getListingDetails(id)
       setDetails(dto)
+      requestAnimationFrame(() => {
+        detailsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
     } catch {
       setDetails(null)
       setDetailsError("Can't open a post")
     } finally {
       setLoadingDetails(false)
     }
+  }
+
+  function closeDetails() {
+    setDetails(null)
+    if (searchParams.has('listing')) {
+      setSearchParams({}, { replace: true })
+    }
+  }
+
+  function handleSpotsUpdated(listingId: number, nextAvailableSpots: number) {
+    setBookingTarget(prev =>
+      prev && prev.id === listingId
+        ? { ...prev, availableSpots: nextAvailableSpots }
+        : prev
+    )
+    setDetails(prev =>
+      prev && prev.id === listingId
+        ? { ...prev, availableSpots: nextAvailableSpots, available: nextAvailableSpots > 0 }
+        : prev
+    )
+    setPageData(prev =>
+      prev
+        ? {
+            ...prev,
+            content: prev.content.map(card =>
+              card.id === listingId
+                ? { ...card, availableSpots: nextAvailableSpots, available: nextAvailableSpots > 0 }
+                : card
+            ),
+          }
+        : prev
+    )
+  }
+
+  function openQuickBooking(item: ListingCardDto) {
+    setDetailsError('')
+    setBookingTarget({
+      id: item.id,
+      title: item.title,
+      availableSpots: item.availableSpots,
+      capacity: item.capacity,
+      price: item.price,
+      areaName: item.areaName,
+      governateName: item.governateName,
+    })
   }
 
   const listings = pageData?.content ?? []
@@ -214,6 +304,28 @@ export default function HomePage() {
                       </div>
                       <span className="role-stamp">{formatGender(item.genderRestriction)}</span>
                     </div>
+
+                    <div
+                      className="listing-card-cta-row"
+                      onClick={e => e.stopPropagation()}
+                      onKeyDown={e => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className={
+                          user?.role === 'SEEKER'
+                            ? 'btn-editorial-primary btn-sm listing-book-btn'
+                            : 'btn-editorial-ghost btn-sm listing-book-btn'
+                        }
+                        onClick={() => openQuickBooking(item)}
+                      >
+                        {user?.role === 'SEEKER'
+                          ? item.available
+                            ? 'Request to Book'
+                            : 'Check Status / Book'
+                          : 'Manage Requests'}
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -247,7 +359,7 @@ export default function HomePage() {
 
         {/* Listing Details Panel (GET /listings/{id}) */}
         {(loadingDetails || details) && (
-          <section className="details-panel" aria-live="polite">
+          <section ref={detailsPanelRef} className="details-panel" aria-live="polite">
             {loadingDetails ? (
               <div className="mono-caption">LOADING LISTING DETAILS…</div>
             ) : (
@@ -267,7 +379,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       className="btn-editorial-ghost btn-sm"
-                      onClick={() => setDetails(null)}
+                      onClick={closeDetails}
                     >
                       Close ×
                     </button>
@@ -331,10 +443,37 @@ export default function HomePage() {
                       <p>{details.rentalTerms}</p>
                     </div>
                   )}
+
+                  <BookingPanel
+                    key={details.id}
+                    listing={details}
+                    onSpotsUpdated={nextSpots => handleSpotsUpdated(details.id, nextSpots)}
+                  />
                 </>
               )
             )}
           </section>
+        )}
+        {/* Quick Booking Modal (works directly from any card without needing /listings/{id}) */}
+        {bookingTarget && (
+          <div
+            className="booking-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Booking for ${bookingTarget.title}`}
+            onClick={() => setBookingTarget(null)}
+          >
+            <div className="booking-modal-dialog" onClick={e => e.stopPropagation()}>
+              <BookingPanel
+                key={bookingTarget.id}
+                listing={bookingTarget}
+                onSpotsUpdated={nextSpots =>
+                  handleSpotsUpdated(bookingTarget.id, nextSpots)
+                }
+                onClose={() => setBookingTarget(null)}
+              />
+            </div>
+          </div>
         )}
       </main>
     </div>

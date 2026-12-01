@@ -6,6 +6,7 @@ import SignUpPage from './pages/SignUpPage'
 import HomePage from './pages/HomePage'
 import UploadListingPage from './pages/UploadListingPage'
 import ProfilePage from './pages/ProfilePage'
+import BookingsPage from './pages/BookingsPage'
 
 export default function App() {
   return (
@@ -28,6 +29,14 @@ export default function App() {
             element={
               <ProtectedRoute disallowedRoles={['SEEKER']}>
                 <UploadListingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute>
+                <BookingsPage />
               </ProtectedRoute>
             }
           />
