@@ -1,8 +1,10 @@
 package com.rommies.repository;
 
 import com.rommies.dto.ListingDetailsRow;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import com.rommies.entity.Listing;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import com.rommies.dto.ListingCardRow;
 import org.springframework.data.domain.Page;
@@ -41,4 +43,8 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     where l.listId = :id and l.status = com.rommies.enums.ListingStatus.APPROVED
     """)
     Optional<ListingDetailsRow> findDetailsById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Listing l where l.listId = :id")
+    Optional<Listing> findByIdForUpdate(@Param("id") Long id);
 }

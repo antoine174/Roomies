@@ -2,6 +2,8 @@ package com.rommies.repository;
 
 import com.rommies.entity.BookingRequest;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -14,4 +16,14 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
     Optional<BookingRequest> findFirstByUserIdAndListIdOrderByRequestedAtDesc(Long userId, Long listId);
 
     List<BookingRequest> findByUserIdOrderByRequestedAtDesc(Long userId);
+
+    List<BookingRequest> findByListIdOrderByRequestedAtDesc(Long listId);
+
+    @Query("""
+            select r from BookingRequest r
+            join Listing l on l.listId = r.listId
+            where l.listUserId = :listerId
+            order by r.requestedAt desc
+            """)
+    List<BookingRequest> findByListerId(@Param("listerId") Long listerId);
 }
