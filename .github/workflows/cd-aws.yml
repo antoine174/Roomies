@@ -2,7 +2,7 @@ name: CD - Deploy to AWS
 
 on:
   push:
-    branches: [main, "SCRUM-70/deployment"]
+    branches: [main, "milestone_*"]
   workflow_dispatch:
 
 permissions:
