@@ -1,6 +1,7 @@
 package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.SignupRequestDto;
 import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
 import com.rommies.repository.HabitsRepository;
@@ -60,7 +61,10 @@ class UserServiceTest {
         User savedUser = new User(2L, "uid_new", "jane", "jane@example.com", Role.SEEKER, null, null);
         when(repository.save(any(User.class))).thenReturn(savedUser);
 
-        ResponseEntity<?> response = service.signup(new AuthenticationDto("jane@example.com", "uid_new"));
+        ResponseEntity<?> response = service.signup(
+                new AuthenticationDto("jane@example.com", "uid_new"),
+                new SignupRequestDto(Role.SEEKER)
+        );
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         UserResponseDto body = (UserResponseDto) response.getBody();
@@ -74,7 +78,10 @@ class UserServiceTest {
         User existing = new User(3L, "uid_existing", "admin", "admin@example.com", Role.ADMIN, null, null);
         when(repository.findByFirebaseUid("uid_existing")).thenReturn(Optional.of(existing));
 
-        ResponseEntity<?> response = service.signup(new AuthenticationDto("admin@example.com", "uid_existing"));
+        ResponseEntity<?> response = service.signup(
+                new AuthenticationDto("admin@example.com", "uid_existing"),
+                new SignupRequestDto(Role.SEEKER)
+        );
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertEquals("Account already exists. Please sign in instead.", response.getBody());
@@ -86,19 +93,56 @@ class UserServiceTest {
         when(repository.findByFirebaseUid("uid_x")).thenReturn(Optional.empty());
         when(repository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.signup(new AuthenticationDto("hello@rommies.com", "uid_x"));
+        service.signup(new AuthenticationDto("hello@rommies.com", "uid_x"), new SignupRequestDto(Role.SEEKER));
 
         verify(repository).save(argThat(u -> "hello".equals(u.getUsername())));
     }
 
     @Test
-    void signupSetsRoleToSeeker() {
+    void signupDefaultsRoleToSeekerWhenRoleIsNotSpecified() {
         when(repository.findByFirebaseUid("uid_y")).thenReturn(Optional.empty());
-        when(repository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(10L);
+            return u;
+        });
 
-        service.signup(new AuthenticationDto("test@rommies.com", "uid_y"));
+        service.signup(new AuthenticationDto("test@rommies.com", "uid_y"), null);
 
         verify(repository).save(argThat(u -> Role.SEEKER == u.getRole()));
+    }
+
+    @Test
+    void signupSetsRoleToLister() {
+        when(repository.findByFirebaseUid("uid_lister")).thenReturn(Optional.empty());
+        when(repository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(11L);
+            return u;
+        });
+
+        ResponseEntity<?> response = service.signup(
+                new AuthenticationDto("host@rommies.com", "uid_lister"),
+                new SignupRequestDto(Role.LISTER)
+        );
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        UserResponseDto body = (UserResponseDto) response.getBody();
+        assertNotNull(body);
+        assertEquals(Role.LISTER, body.getRole());
+        verify(repository).save(argThat(u -> Role.LISTER == u.getRole()));
+    }
+
+    @Test
+    void signupRejectsAdminRole() {
+        ResponseEntity<?> response = service.signup(
+                new AuthenticationDto("bad@rommies.com", "uid_bad"),
+                new SignupRequestDto(Role.ADMIN)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Invalid role. Allowed roles are LISTER or SEEKER.", response.getBody());
+        verify(repository, never()).save(any());
     }
 
     @Test

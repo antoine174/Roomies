@@ -32,19 +32,6 @@ CREATE TABLE admin (
                        user_id INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE
 );
 
-CREATE TABLE lister (
-                        user_id INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
-                        gov_id_image VARCHAR(255),
-                        count_flags INT DEFAULT 0,
-                        gestures_images TEXT[]
-);
-
-CREATE TABLE seeker (
-                        user_id INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
-                        count_flags INT DEFAULT 0,
-                        lifestyle_habits TEXT[]
-);
-
 CREATE TABLE listing (
                          list_id BIGSERIAL PRIMARY KEY,
                          title VARCHAR(255) NOT NULL,
@@ -52,7 +39,7 @@ CREATE TABLE listing (
                          latitude NUMERIC(9,6) NOT NULL,
                          rental_terms TEXT,
                          address_details VARCHAR(255),
-                         list_user_id INT NOT NULL REFERENCES lister(user_id) ON DELETE CASCADE,
+                         list_user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
                          count_flags INT DEFAULT 0,
                          area_id INT REFERENCES area(area_id),
                          price NUMERIC(10,2) NOT NULL DEFAULT 0,
@@ -110,15 +97,6 @@ SELECT setval(pg_get_serial_sequence('users', 'user_id'),
 
 INSERT INTO admin (user_id) VALUES
     (1)
-ON CONFLICT (user_id) DO NOTHING;
-
-INSERT INTO lister (user_id, gov_id_image, count_flags, gestures_images) VALUES
-    (2, 'https://rommies.app/docs/govid_123.jpg', 0, ARRAY['https://rommies.app/docs/gesture1.jpg', 'https://rommies.app/docs/gesture2.jpg']),
-    (4, 'https://rommies.app/docs/govid_4.jpg', 0, ARRAY['https://rommies.app/docs/gesture1.jpg'])
-ON CONFLICT (user_id) DO NOTHING;
-
-INSERT INTO seeker (user_id, count_flags, lifestyle_habits) VALUES
-    (3, 0, ARRAY['Non-smoker', 'Early bird', 'Quiet studying'])
 ON CONFLICT (user_id) DO NOTHING;
 
 INSERT INTO listing (
