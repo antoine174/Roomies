@@ -1,15 +1,17 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { LayerGroup, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
 import type L from 'leaflet'
 import { Heart } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css'
+import type { AmenityPoi } from '../api/geoApi'
 import type { MapListingDto } from '../types/listing'
 import {
   createAnchorPinIcon,
   createClusterCustomIcon,
+  createPoiIcon,
   createPricePillIcon,
   ensureLeafletIcons,
 } from '../utils/leafletSetup'
@@ -34,6 +36,7 @@ interface ListingMapProps {
   flyTarget: { lat: number; lng: number; zoom?: number; seq: number } | null
   locateSeq: number
   anchor: MapAnchor | null
+  amenities: AmenityPoi[]
   hoveredListingId: number | null
   selectedListingId: number | null
   favoriteIds: Set<number>
@@ -129,6 +132,7 @@ export default function ListingMap({
   flyTarget,
   locateSeq,
   anchor,
+  amenities,
   hoveredListingId,
   selectedListingId,
   favoriteIds,
@@ -250,6 +254,16 @@ export default function ListingMap({
             )
           })}
         </MarkerClusterGroup>
+
+        <LayerGroup>
+          {amenities.map(poi => (
+            <Marker key={poi.id} position={[poi.lat, poi.lng]} icon={createPoiIcon(poi.category)}>
+              <Tooltip direction="top" offset={[0, -10]}>
+                {poi.name}
+              </Tooltip>
+            </Marker>
+          ))}
+        </LayerGroup>
       </MapContainer>
 
       {loading && (

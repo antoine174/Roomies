@@ -1,12 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { List, Map as MapIcon, X } from 'lucide-react'
+import {
+  GraduationCap,
+  Hospital,
+  List,
+  Map as MapIcon,
+  Pill,
+  ShoppingCart,
+  Utensils,
+  X,
+} from 'lucide-react'
 import Navbar from '../components/Navbar'
 import MapSearchBar from '../components/MapSearchBar'
 import MapListingCard from '../components/MapListingCard'
 import ListingMap, { type MapAnchor, type MapBounds } from '../components/ListingMap'
 import { getListingDetails, getListingsInBounds, getNearbyListings } from '../api/listingApi'
-import type { PlaceSuggestion } from '../api/geoApi'
+import {
+  fetchNearbyAmenities,
+  type AmenityCategory,
+  type AmenityPoi,
+  type PlaceSuggestion,
+} from '../api/geoApi'
 import type { ListingDetailsDto, ListingMapFilters, MapListingDto } from '../types/listing'
+
+const AMENITY_CHIPS: ReadonlyArray<{
+  id: AmenityCategory
+  label: string
+  Icon: typeof Hospital
+}> = [
+  { id: 'hospital', label: 'Hospitals', Icon: Hospital },
+  { id: 'restaurant', label: 'Restaurants', Icon: Utensils },
+  { id: 'school', label: 'Schools', Icon: GraduationCap },
+  { id: 'pharmacy', label: 'Pharmacies', Icon: Pill },
+  { id: 'supermarket', label: 'Supermarkets', Icon: ShoppingCart },
+]
 
 const DEFAULT_CENTER: [number, number] = [31.2057, 29.9245]
 const DEFAULT_BOUNDS: MapBounds = {
@@ -39,6 +65,10 @@ export default function ExploreMapPage() {
   const [anchor, setAnchor] = useState<MapAnchor | null>(null)
   const [flyTarget, setFlyTarget] = useState<{ lat: number; lng: number; seq: number } | null>(null)
   const [locateSeq, setLocateSeq] = useState(0)
+  const [mapCenter, setMapCenter] = useState<[number, number]>(DEFAULT_CENTER)
+  const [activeAmenities, setActiveAmenities] = useState<AmenityCategory[]>([])
+  const [amenities, setAmenities] = useState<AmenityPoi[]>([])
+  const [loadingAmenities, setLoadingAmenities] = useState(false)
 
   const [details, setDetails] = useState<ListingDetailsDto | null>(null)
   const [loadingDetails, setLoadingDetails] = useState(false)
@@ -96,6 +126,41 @@ export default function ExploreMapPage() {
     }
     return () => abortRef.current?.abort()
   }, [anchor, filters, runBounds, runNearby])
+
+  const selectedListing = listings.find(l => l.id === selectedId) ?? null
+
+  useEffect(() => {
+    if (activeAmenities.length === 0) {
+      setAmenities([])
+      return
+    }
+    const targetLat = selectedListing ? Number(selectedListing.latitude) : mapCenter[0]
+    const targetLng = selectedListing ? Number(selectedListing.longitude) : mapCenter[1]
+    const controller = new AbortController()
+    setLoadingAmenities(true)
+
+    fetchNearbyAmenities(targetLat, targetLng, activeAmenities, 1000, controller.signal)
+      .then(pois => {
+        setAmenities(pois)
+        setNotice('')
+      })
+      .catch(err => {
+        if ((err as Error).name === 'AbortError') return
+        setAmenities([])
+        setNotice('Nearby amenities service timed out — try again shortly.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingAmenities(false)
+      })
+
+    return () => controller.abort()
+  }, [activeAmenities, mapCenter, selectedListing])
+
+  function toggleAmenity(cat: AmenityCategory) {
+    setActiveAmenities(prev =>
+      prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
+    )
+  }
 
   // TODO(SCRUM-64): Hydrate initial favorites from GET /api/favorites and replace
   // localStorage persistence below with optimistic POST/DELETE /api/favorites/{id}
@@ -157,6 +222,24 @@ export default function ExploreMapPage() {
           onLocateMe={handleLocateMe}
         />
 
+        <div className="map-amenity-bar" aria-label="Nearby amenities filter">
+          {AMENITY_CHIPS.map(({ id, label, Icon }) => {
+            const active = activeAmenities.includes(id)
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`amenity-chip ${active ? 'is-active' : ''}`}
+                onClick={() => toggleAmenity(id)}
+              >
+                <Icon size={13} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+          {loadingAmenities && <span className="mono-caption">Loading POIs…</span>}
+        </div>
+
         {notice && (
           <div className="map-error-banner editorial-alert is-error" role="alert">
             {notice}
@@ -207,6 +290,7 @@ export default function ExploreMapPage() {
               flyTarget={flyTarget}
               locateSeq={locateSeq}
               anchor={anchor}
+              amenities={amenities}
               hoveredListingId={hoveredId}
               selectedListingId={selectedId}
               favoriteIds={favoriteIds}
@@ -215,7 +299,8 @@ export default function ExploreMapPage() {
               onSelectListing={handlePinClick}
               onViewDetails={handleViewDetails}
               onToggleFavorite={handleToggleFavorite}
-              onBoundsChange={bounds => {
+              onBoundsChange={(bounds, nextCenter) => {
+                setMapCenter(nextCenter)
                 if (!anchor) runBounds(bounds, filters)
               }}
               onLocationFound={([lat, lng]) => {

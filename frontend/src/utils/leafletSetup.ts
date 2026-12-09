@@ -2,6 +2,7 @@ import L from 'leaflet'
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
+import type { AmenityCategory } from '../api/geoApi'
 
 let initialized = false
 
@@ -60,5 +61,23 @@ export function createAnchorPinIcon(label: string): L.DivIcon {
     html: `<span class="rommies-anchor-pin" title="${safe}"><span class="rommies-anchor-dot"></span></span>`,
     iconSize: [22, 22],
     iconAnchor: [11, 11],
+  })
+}
+
+const POI_BADGE_MAP: Record<AmenityCategory, { short: string; cls: string }> = {
+  hospital: { short: 'H', cls: 'poi-hospital' },
+  restaurant: { short: 'R', cls: 'poi-restaurant' },
+  school: { short: 'S', cls: 'poi-school' },
+  pharmacy: { short: '+', cls: 'poi-pharmacy' },
+  supermarket: { short: 'M', cls: 'poi-supermarket' },
+}
+
+export function createPoiIcon(category: AmenityCategory): L.DivIcon {
+  const { short, cls } = POI_BADGE_MAP[category]
+  return L.divIcon({
+    className: 'rommies-poi-wrapper',
+    html: `<span class="rommies-poi-pin ${cls}">${short}</span>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   })
 }

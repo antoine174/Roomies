@@ -62,3 +62,166 @@ export async function searchPlaces(
     externalSignal?.removeEventListener('abort', onAbort)
   }
 }
+
+export type AmenityCategory =
+  | 'hospital'
+  | 'restaurant'
+  | 'school'
+  | 'pharmacy'
+  | 'supermarket'
+
+export interface AmenityPoi {
+  id: string
+  category: AmenityCategory
+  name: string
+  lat: number
+  lng: number
+}
+
+const OVERPASS_TAG_FILTERS: Record<AmenityCategory, string> = {
+  hospital: '["amenity"="hospital"]',
+  restaurant: '["amenity"="restaurant"]',
+  school: '["amenity"~"^(school|university|college)$"]',
+  pharmacy: '["amenity"="pharmacy"]',
+  supermarket: '["shop"="supermarket"]',
+}
+
+// In-memory client cache to prevent redundant Overpass requests when toggling chips
+const amenityCache = new Map<string, AmenityPoi[]>()
+
+function amenityCacheKey(
+  lat: number,
+  lng: number,
+  radiusMeters: number,
+  category: AmenityCategory
+): string {
+  return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radiusMeters}:${category}`
+}
+
+/**
+ * Fetches OSM points of interest within radiusMeters (default 1000 m) via Overpass API,
+ * serving cached categories immediately and querying only missing categories.
+ */
+export async function fetchNearbyAmenities(
+  lat: number,
+  lng: number,
+  categories: AmenityCategory[],
+  radiusMeters = 1000,
+  externalSignal?: AbortSignal
+): Promise<AmenityPoi[]> {
+  if (categories.length === 0) return []
+
+  const cachedPois: AmenityPoi[] = []
+  const missingCategories: AmenityCategory[] = []
+
+  for (const cat of categories) {
+    const key = amenityCacheKey(lat, lng, radiusMeters, cat)
+    const hit = amenityCache.get(key)
+    if (hit !== undefined) {
+      cachedPois.push(...hit)
+    } else {
+      missingCategories.push(cat)
+    }
+  }
+
+  if (missingCategories.length === 0) {
+    return cachedPois
+  }
+
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 8000)
+  const onAbort = () => controller.abort()
+  externalSignal?.addEventListener('abort', onAbort)
+
+  const clauses = missingCategories
+    .map(cat => {
+      const filter = OVERPASS_TAG_FILTERS[cat]
+      return `node${filter}(around:${radiusMeters},${lat},${lng});way${filter}(around:${radiusMeters},${lat},${lng});`
+    })
+    .join('\n')
+
+  const query = `[out:json][timeout:8];(\n${clauses}\n);out center 40;`
+
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: new URLSearchParams({ data: query }).toString(),
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      throw new Error(`Overpass unavailable (${res.status})`)
+    }
+
+    const data = (await res.json()) as {
+      elements?: Array<{
+        id: number
+        type: string
+        lat?: number
+        lon?: number
+        center?: { lat: number; lon: number }
+        tags?: Record<string, string>
+      }>
+    }
+
+    const grouped = new Map<AmenityCategory, AmenityPoi[]>()
+    for (const cat of missingCategories) {
+      grouped.set(cat, [])
+    }
+
+    for (const el of data.elements ?? []) {
+      const pLat = el.lat ?? el.center?.lat
+      const pLng = el.lon ?? el.center?.lon
+      if (pLat === undefined || pLng === undefined) continue
+
+      const category = classifyOsmTags(el.tags)
+      if (!category || !grouped.has(category)) continue
+
+      grouped.get(category)!.push({
+        id: `${el.type}-${el.id}`,
+        category,
+        name: el.tags?.name || el.tags?.['name:en'] || formatCategoryFallback(category),
+        lat: pLat,
+        lng: pLng,
+      })
+    }
+
+    const freshPois: AmenityPoi[] = []
+    for (const [cat, pois] of grouped.entries()) {
+      amenityCache.set(amenityCacheKey(lat, lng, radiusMeters, cat), pois)
+      freshPois.push(...pois)
+    }
+
+    return [...cachedPois, ...freshPois]
+  } finally {
+    window.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onAbort)
+  }
+}
+
+function classifyOsmTags(tags?: Record<string, string>): AmenityCategory | null {
+  if (!tags) return null
+  if (tags.shop === 'supermarket') return 'supermarket'
+  if (tags.amenity === 'hospital') return 'hospital'
+  if (tags.amenity === 'restaurant') return 'restaurant'
+  if (tags.amenity === 'pharmacy') return 'pharmacy'
+  if (tags.amenity === 'school' || tags.amenity === 'university' || tags.amenity === 'college') {
+    return 'school'
+  }
+  return null
+}
+
+function formatCategoryFallback(cat: AmenityCategory): string {
+  switch (cat) {
+    case 'hospital':
+      return 'Hospital'
+    case 'restaurant':
+      return 'Restaurant'
+    case 'school':
+      return 'School / University'
+    case 'pharmacy':
+      return 'Pharmacy'
+    case 'supermarket':
+      return 'Supermarket'
+  }
+}
