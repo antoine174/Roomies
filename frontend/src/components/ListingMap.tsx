@@ -1,6 +1,8 @@
-import { useEffect } from 'react'
-import { MapContainer, Marker, TileLayer, Tooltip, useMapEvents } from 'react-leaflet'
+import { useEffect, useRef, type RefObject } from 'react'
+import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
+import type L from 'leaflet'
+import { Heart } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css'
@@ -34,9 +36,12 @@ interface ListingMapProps {
   anchor: MapAnchor | null
   hoveredListingId: number | null
   selectedListingId: number | null
+  favoriteIds: Set<number>
   loading?: boolean
   onHoverListing: (id: number | null) => void
   onSelectListing: (listing: MapListingDto) => void
+  onViewDetails: (id: number) => void
+  onToggleFavorite: (id: number) => void
   onBoundsChange: (bounds: MapBounds, center: [number, number]) => void
   onLocationFound: (coords: [number, number]) => void
   onLocationError: (message: string) => void
@@ -91,6 +96,32 @@ function MapController({
   return null
 }
 
+function SelectedMarkerFocus({
+  selectedListingId,
+  listings,
+  markerRefs,
+}: {
+  selectedListingId: number | null
+  listings: MapListingDto[]
+  markerRefs: RefObject<Record<number, L.Marker | null>>
+}) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (selectedListingId === null) return
+    const item = listings.find(l => l.id === selectedListingId)
+    if (!item) return
+    const lat = Number(item.latitude)
+    const lng = Number(item.longitude)
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      map.panTo([lat, lng], { animate: true })
+    }
+    markerRefs.current[selectedListingId]?.openPopup()
+  }, [selectedListingId, listings, map, markerRefs])
+
+  return null
+}
+
 export default function ListingMap({
   listings,
   center,
@@ -100,13 +131,18 @@ export default function ListingMap({
   anchor,
   hoveredListingId,
   selectedListingId,
+  favoriteIds,
   loading = false,
   onHoverListing,
   onSelectListing,
+  onViewDetails,
+  onToggleFavorite,
   onBoundsChange,
   onLocationFound,
   onLocationError,
 }: ListingMapProps) {
+  const markerRefs = useRef<Record<number, L.Marker | null>>({})
+
   useEffect(() => {
     ensureLeafletIcons()
   }, [])
@@ -125,6 +161,12 @@ export default function ListingMap({
           onBoundsChange={onBoundsChange}
           onLocationFound={onLocationFound}
           onLocationError={onLocationError}
+        />
+
+        <SelectedMarkerFocus
+          selectedListingId={selectedListingId}
+          listings={listings}
+          markerRefs={markerRefs}
         />
 
         {anchor && (
@@ -148,10 +190,14 @@ export default function ListingMap({
 
             const isHovered = hoveredListingId === listing.id
             const isSelected = selectedListingId === listing.id
+            const isFav = favoriteIds.has(listing.id)
 
             return (
               <Marker
                 key={listing.id}
+                ref={m => {
+                  markerRefs.current[listing.id] = m
+                }}
                 position={[lat, lng]}
                 zIndexOffset={isSelected ? 1000 : isHovered ? 500 : 0}
                 icon={createPricePillIcon(listing.price, isHovered, isSelected, listing.available)}
@@ -160,7 +206,47 @@ export default function ListingMap({
                   mouseout: () => onHoverListing(null),
                   click: () => onSelectListing(listing),
                 }}
-              />
+              >
+                <Popup className="rommies-map-popup" maxWidth={250} minWidth={220}>
+                  <div className="popup-mini-card">
+                    {listing.coverUrl && (
+                      <img src={listing.coverUrl} alt={listing.title} className="popup-mini-img" />
+                    )}
+                    <div className="popup-mini-body">
+                      <div className="popup-mini-meta">
+                        <span className="eyebrow">
+                          {listing.areaName || listing.governateName || 'Listing'}
+                        </span>
+                        <span className={`cat-pill ${listing.available ? 'cat-sage' : 'cat-terracotta'}`}>
+                          {listing.available ? `${listing.availableSpots} spots` : 'Full'}
+                        </span>
+                      </div>
+                      <h4 className="popup-mini-title">{listing.title}</h4>
+                      <div className="popup-mini-price">
+                        <strong>{Number(listing.price).toLocaleString()} EGP</strong>
+                        <span className="mono-caption"> / mo</span>
+                      </div>
+                      <div className="popup-mini-actions">
+                        <button
+                          type="button"
+                          className="btn-editorial-primary btn-sm"
+                          onClick={() => onViewDetails(listing.id)}
+                        >
+                          View Details
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn-editorial-ghost btn-sm popup-fav-btn ${isFav ? 'is-active' : ''}`}
+                          aria-label={isFav ? 'Remove favorite' : 'Save favorite'}
+                          onClick={() => onToggleFavorite(listing.id)}
+                        >
+                          <Heart size={14} fill={isFav ? 'currentColor' : 'none'} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </Popup>
+              </Marker>
             )
           })}
         </MarkerClusterGroup>
