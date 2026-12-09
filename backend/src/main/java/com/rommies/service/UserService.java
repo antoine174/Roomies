@@ -1,6 +1,7 @@
 package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.SignupRequestDto;
 import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.Habits;
 import com.rommies.entity.User;
@@ -39,9 +40,16 @@ public class UserService {
         }
     }
 
-    public ResponseEntity<?> signup(AuthenticationDto authenticationDto) {
+    public ResponseEntity<?> signup(AuthenticationDto authenticationDto, SignupRequestDto signupRequest) {
         if (authenticationDto == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
+        Role targetRole = (signupRequest != null && signupRequest.getRole() != null)
+                ? signupRequest.getRole()
+                : Role.SEEKER;
+        if (targetRole == Role.ADMIN) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Invalid role. Allowed roles are LISTER or SEEKER.");
         }
         if (userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -52,7 +60,7 @@ public class UserService {
         newUser.setFirebaseUid(authenticationDto.getFirebaseUid());
         newUser.setEmail(authenticationDto.getEmail());
         newUser.setUsername(authenticationDto.getEmail().split("@")[0]);
-        newUser.setRole(Role.SEEKER);
+        newUser.setRole(targetRole);
         User savedUser = userRepository.save(newUser);
         UserResponseDto userResponse = new UserResponseDto(
                 savedUser.getUsername(),
