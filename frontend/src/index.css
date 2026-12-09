@@ -1608,3 +1608,244 @@ textarea {
   border: 2px solid #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
+
+/* Split-Screen Layout & Cards */
+.map-split-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+}
+
+.map-list-pane {
+  overflow-y: auto;
+  padding: 14px 16px 76px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.map-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.map-list-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.map-list-card.is-hovered,
+.map-list-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-subtle);
+}
+
+.map-list-card.is-selected {
+  border-color: var(--bg-ink);
+  box-shadow: 0 0 0 1px var(--bg-ink);
+}
+
+.map-list-thumb {
+  position: relative;
+  background: var(--bg-elevated);
+  min-height: 104px;
+}
+
+.map-list-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.map-list-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.map-fav-btn {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(250, 248, 244, 0.92);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.map-fav-btn.is-active,
+.popup-fav-btn.is-active {
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+
+.map-list-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.map-list-top,
+.map-list-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-list-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-view-pane {
+  position: relative;
+  min-height: 0;
+}
+
+.map-empty-box {
+  padding: 28px 16px;
+}
+
+/* Leaflet Popup Mini-Card */
+.rommies-map-popup .leaflet-popup-content-wrapper {
+  padding: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lift);
+  overflow: hidden;
+}
+
+.rommies-map-popup .leaflet-popup-content {
+  margin: 0;
+  width: 235px !important;
+}
+
+.popup-mini-img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  display: block;
+}
+
+.popup-mini-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.popup-mini-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.popup-mini-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.popup-mini-price {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.popup-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.popup-mini-actions .btn-editorial-primary {
+  flex: 1;
+}
+
+/* Mobile Toggle & Quick Details Modal */
+.map-mobile-toggle {
+  display: none;
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 650;
+  border-radius: 999px;
+  box-shadow: var(--shadow-lift);
+}
+
+.map-details-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(24, 22, 20, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.map-details-modal {
+  width: min(680px, 100%);
+  max-height: 86svh;
+  overflow-y: auto;
+}
+
+@media (max-width: 980px) {
+  .map-split-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .map-split-layout.show-map .map-list-pane {
+    display: none;
+  }
+
+  .map-split-layout.show-list .map-view-pane {
+    display: none;
+  }
+
+  .map-mobile-toggle {
+    display: inline-flex;
+  }
+}

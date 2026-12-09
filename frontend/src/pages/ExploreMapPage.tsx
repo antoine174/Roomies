@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { List, Map as MapIcon, X } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import MapSearchBar from '../components/MapSearchBar'
+import MapListingCard from '../components/MapListingCard'
 import ListingMap, { type MapAnchor, type MapBounds } from '../components/ListingMap'
-import { getListingsInBounds, getNearbyListings } from '../api/listingApi'
+import { getListingDetails, getListingsInBounds, getNearbyListings } from '../api/listingApi'
 import type { PlaceSuggestion } from '../api/geoApi'
-import type { ListingMapFilters, MapListingDto } from '../types/listing'
+import type { ListingDetailsDto, ListingMapFilters, MapListingDto } from '../types/listing'
 
 const DEFAULT_CENTER: [number, number] = [31.2057, 29.9245]
 const DEFAULT_BOUNDS: MapBounds = {
@@ -12,6 +14,16 @@ const DEFAULT_BOUNDS: MapBounds = {
   maxLat: 31.28,
   minLng: 29.85,
   maxLng: 30.02,
+}
+const FAVORITES_KEY = 'rommies:favorites'
+
+function loadFavorites(): Set<number> {
+  try {
+    const raw = localStorage.getItem(FAVORITES_KEY)
+    return raw ? new Set(JSON.parse(raw) as number[]) : new Set()
+  } catch {
+    return new Set()
+  }
 }
 
 export default function ExploreMapPage() {
@@ -22,11 +34,17 @@ export default function ExploreMapPage() {
   const [notice, setNotice] = useState('')
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [mobileView, setMobileView] = useState<'map' | 'list'>('map')
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(loadFavorites)
   const [anchor, setAnchor] = useState<MapAnchor | null>(null)
   const [flyTarget, setFlyTarget] = useState<{ lat: number; lng: number; seq: number } | null>(null)
   const [locateSeq, setLocateSeq] = useState(0)
 
+  const [details, setDetails] = useState<ListingDetailsDto | null>(null)
+  const [loadingDetails, setLoadingDetails] = useState(false)
+
   const latestBoundsRef = useRef<MapBounds>(DEFAULT_BOUNDS)
+  const cardRefs = useRef<Record<number, HTMLElement | null>>({})
   const abortRef = useRef<AbortController | null>(null)
 
   const runNearby = useCallback((lat: number, lng: number, activeFilters: ListingMapFilters) => {
@@ -79,6 +97,39 @@ export default function ExploreMapPage() {
     return () => abortRef.current?.abort()
   }, [anchor, filters, runBounds, runNearby])
 
+  // TODO(SCRUM-64): Hydrate initial favorites from GET /api/favorites and replace
+  // localStorage persistence below with optimistic POST/DELETE /api/favorites/{id}
+  // once the SCRUM-64 Favorites API branch is merged.
+  function handleToggleFavorite(id: number) {
+    setFavoriteIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      try {
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify([...next]))
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next
+    })
+  }
+
+  function handlePinClick(listing: MapListingDto) {
+    setSelectedId(listing.id)
+    cardRefs.current[listing.id]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+
+  async function handleViewDetails(id: number) {
+    setLoadingDetails(true)
+    try {
+      setDetails(await getListingDetails(id))
+    } catch {
+      setNotice('Unable to load listing details')
+    } finally {
+      setLoadingDetails(false)
+    }
+  }
+
   function handleSelectPlace(place: PlaceSuggestion) {
     setNotice('')
     setAnchor({ lat: place.lat, lng: place.lng, label: place.label })
@@ -94,6 +145,7 @@ export default function ExploreMapPage() {
   return (
     <div className="page-shell">
       <Navbar />
+
       <main className="map-page-shell">
         <MapSearchBar
           filters={filters}
@@ -111,29 +163,162 @@ export default function ExploreMapPage() {
           </div>
         )}
 
-        <ListingMap
-          listings={listings}
-          center={DEFAULT_CENTER}
-          flyTarget={flyTarget}
-          locateSeq={locateSeq}
-          anchor={anchor}
-          hoveredListingId={hoveredId}
-          selectedListingId={selectedId}
-          loading={loading}
-          onHoverListing={setHoveredId}
-          onSelectListing={item => setSelectedId(item.id)}
-          onBoundsChange={bounds => {
-            if (!anchor) runBounds(bounds, filters)
-          }}
-          onLocationFound={([lat, lng]) => {
-            setLocating(false)
-            setAnchor({ lat, lng, label: 'Your location' })
-          }}
-          onLocationError={msg => {
-            setLocating(false)
-            setNotice(`Location unavailable: ${msg}`)
-          }}
-        />
+        <div className={`map-split-layout show-${mobileView}`}>
+          <section className="map-list-pane" aria-label="Listings in view">
+            <div className="map-list-header">
+              <span className="mono-caption">
+                {loading ? 'SEARCHING…' : `${listings.length} RESIDENCE${listings.length === 1 ? '' : 'S'}`}
+              </span>
+              {anchor && <span className="cat-pill cat-sage">Near {anchor.label}</span>}
+            </div>
+
+            {!loading && listings.length === 0 ? (
+              <div className="empty-box map-empty-box">
+                <span className="eyebrow">NO MATCHES</span>
+                <h3>No rooms in this area</h3>
+                <p className="mono-caption">Pan the map or adjust filters.</p>
+              </div>
+            ) : (
+              <div className="map-cards-stack">
+                {listings.map(item => (
+                  <MapListingCard
+                    key={item.id}
+                    listing={item}
+                    isHovered={hoveredId === item.id}
+                    isSelected={selectedId === item.id}
+                    isFavorite={favoriteIds.has(item.id)}
+                    cardRef={el => {
+                      cardRefs.current[item.id] = el
+                    }}
+                    onHover={setHoveredId}
+                    onSelect={listing => setSelectedId(listing.id)}
+                    onViewDetails={handleViewDetails}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="map-view-pane" aria-label="Interactive map">
+            <ListingMap
+              listings={listings}
+              center={DEFAULT_CENTER}
+              flyTarget={flyTarget}
+              locateSeq={locateSeq}
+              anchor={anchor}
+              hoveredListingId={hoveredId}
+              selectedListingId={selectedId}
+              favoriteIds={favoriteIds}
+              loading={loading}
+              onHoverListing={setHoveredId}
+              onSelectListing={handlePinClick}
+              onViewDetails={handleViewDetails}
+              onToggleFavorite={handleToggleFavorite}
+              onBoundsChange={bounds => {
+                if (!anchor) runBounds(bounds, filters)
+              }}
+              onLocationFound={([lat, lng]) => {
+                setLocating(false)
+                setAnchor({ lat, lng, label: 'Your location' })
+              }}
+              onLocationError={msg => {
+                setLocating(false)
+                setNotice(`Location unavailable: ${msg}`)
+              }}
+            />
+          </section>
+        </div>
+
+        <button
+          type="button"
+          className="btn-editorial-primary map-mobile-toggle"
+          onClick={() => setMobileView(v => (v === 'map' ? 'list' : 'map'))}
+        >
+          {mobileView === 'map' ? (
+            <>
+              <List size={15} /> Show List ({listings.length})
+            </>
+          ) : (
+            <>
+              <MapIcon size={15} /> Show Map
+            </>
+          )}
+        </button>
+
+        {(loadingDetails || details) && (
+          <div className="map-details-backdrop" onClick={() => setDetails(null)}>
+            <section
+              className="details-panel map-details-modal"
+              onClick={e => e.stopPropagation()}
+              aria-live="polite"
+            >
+              {loadingDetails ? (
+                <div className="mono-caption">LOADING DETAILS…</div>
+              ) : (
+                details && (
+                  <>
+                    <div className="details-panel-head">
+                      <div>
+                        <span className="eyebrow">
+                          {[details.areaName, details.governateName].filter(Boolean).join(' · ') || 'LISTING'}
+                        </span>
+                        <h2 className="details-title">{details.title}</h2>
+                        {details.addressDetails && (
+                          <p className="details-address">{details.addressDetails}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-editorial-ghost btn-sm"
+                        aria-label="Close details"
+                        onClick={() => setDetails(null)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+
+                    {details.imageUrls.length > 0 && (
+                      <div className="details-gallery">
+                        {details.imageUrls.map(url => (
+                          <img key={url} src={url} alt={details.title} className="details-gallery-img" />
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="details-specs-grid">
+                      <div>
+                        <span className="mono-caption">PRICE</span>
+                        <strong>{Number(details.price).toLocaleString()} EGP / mo</strong>
+                      </div>
+                      <div>
+                        <span className="mono-caption">SPOTS</span>
+                        <strong>
+                          {details.availableSpots} / {details.capacity}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="mono-caption">GENDER</span>
+                        <strong>{details.genderRestriction}</strong>
+                      </div>
+                      <div>
+                        <span className="mono-caption">TYPE</span>
+                        <strong>{details.type.replace('_', ' ')}</strong>
+                      </div>
+                    </div>
+
+                    {details.rentalTerms && (
+                      <div className="details-terms">
+                        <span className="mono-caption">RENTAL TERMS</span>
+                        <p>{details.rentalTerms}</p>
+                      </div>
+                    )}
+                  </>
+                )
+              )}
+            </section>
+          </div>
+        )}
       </main>
     </div>
   )
