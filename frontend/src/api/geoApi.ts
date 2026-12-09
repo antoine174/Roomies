@@ -225,3 +225,84 @@ function formatCategoryFallback(cat: AmenityCategory): string {
       return 'Supermarket'
   }
 }
+
+export type CommuteMode = 'walking' | 'driving'
+
+export interface CommuteRoute {
+  mode: CommuteMode
+  distanceMeters: number
+  durationMinutes: number
+  coordinates: [number, number][]
+  estimatedFallback: boolean
+}
+
+function haversineMeters(a: [number, number], b: [number, number]): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180
+  const dLat = toRad(b[0] - a[0])
+  const dLng = toRad(b[1] - a[1])
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng / 2) ** 2
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/**
+ * Fetches OSRM walking/driving route geometry and travel duration.
+ * Falls back gracefully to a straight-line estimate if the public routing server times out.
+ */
+export async function fetchCommuteRoute(
+  from: [number, number],
+  to: [number, number],
+  mode: CommuteMode,
+  externalSignal?: AbortSignal
+): Promise<CommuteRoute> {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 6000)
+  const onAbort = () => controller.abort()
+  externalSignal?.addEventListener('abort', onAbort)
+
+  const coords = `${from[1]},${from[0]};${to[1]},${to[0]}`
+  const baseUrl =
+    mode === 'walking'
+      ? `https://routing.openstreetmap.de/routed-foot/route/v1/driving/${coords}`
+      : `https://router.project-osrm.org/route/v1/driving/${coords}`
+
+  try {
+    const res = await fetch(`${baseUrl}?geometries=geojson&overview=full`, {
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new Error('Routing failed')
+    const json = (await res.json()) as {
+      routes?: Array<{
+        distance: number
+        duration: number
+        geometry?: { coordinates: [number, number][] }
+      }>
+    }
+    const route = json.routes?.[0]
+    if (!route?.geometry?.coordinates?.length) throw new Error('No route found')
+
+    return {
+      mode,
+      distanceMeters: Math.round(route.distance),
+      durationMinutes: Math.max(1, Math.round(route.duration / 60)),
+      // OSRM GeoJSON returns [lng, lat]; Leaflet Polyline expects [lat, lng]
+      coordinates: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+      estimatedFallback: false,
+    }
+  } catch (err) {
+    if (externalSignal?.aborted) throw err
+    const meters = Math.round(haversineMeters(from, to))
+    const speedMetersPerMin = mode === 'walking' ? 80 : 450
+    return {
+      mode,
+      distanceMeters: meters,
+      durationMinutes: Math.max(1, Math.round(meters / speedMetersPerMin)),
+      coordinates: [from, to],
+      estimatedFallback: true,
+    }
+  } finally {
+    window.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onAbort)
+  }
+}

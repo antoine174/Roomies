@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Car,
+  Footprints,
   GraduationCap,
   Hospital,
   List,
@@ -15,9 +17,12 @@ import MapListingCard from '../components/MapListingCard'
 import ListingMap, { type MapAnchor, type MapBounds } from '../components/ListingMap'
 import { getListingDetails, getListingsInBounds, getNearbyListings } from '../api/listingApi'
 import {
+  fetchCommuteRoute,
   fetchNearbyAmenities,
   type AmenityCategory,
   type AmenityPoi,
+  type CommuteMode,
+  type CommuteRoute,
   type PlaceSuggestion,
 } from '../api/geoApi'
 import type { ListingDetailsDto, ListingMapFilters, MapListingDto } from '../types/listing'
@@ -69,6 +74,8 @@ export default function ExploreMapPage() {
   const [activeAmenities, setActiveAmenities] = useState<AmenityCategory[]>([])
   const [amenities, setAmenities] = useState<AmenityPoi[]>([])
   const [loadingAmenities, setLoadingAmenities] = useState(false)
+  const [commuteMode, setCommuteMode] = useState<CommuteMode>('walking')
+  const [commuteRoute, setCommuteRoute] = useState<CommuteRoute | null>(null)
 
   const [details, setDetails] = useState<ListingDetailsDto | null>(null)
   const [loadingDetails, setLoadingDetails] = useState(false)
@@ -155,6 +162,24 @@ export default function ExploreMapPage() {
 
     return () => controller.abort()
   }, [activeAmenities, mapCenter, selectedListing])
+
+  useEffect(() => {
+    if (!selectedListing || !anchor) {
+      setCommuteRoute(null)
+      return
+    }
+    const from: [number, number] = [Number(selectedListing.latitude), Number(selectedListing.longitude)]
+    const to: [number, number] = [anchor.lat, anchor.lng]
+    const controller = new AbortController()
+
+    fetchCommuteRoute(from, to, commuteMode, controller.signal)
+      .then(route => setCommuteRoute(route))
+      .catch(() => {
+        // Aborted cleanly on unmount or selection change
+      })
+
+    return () => controller.abort()
+  }, [selectedListing, anchor, commuteMode])
 
   function toggleAmenity(cat: AmenityCategory) {
     setActiveAmenities(prev =>
@@ -291,6 +316,7 @@ export default function ExploreMapPage() {
               locateSeq={locateSeq}
               anchor={anchor}
               amenities={amenities}
+              commuteRoute={commuteRoute}
               hoveredListingId={hoveredId}
               selectedListingId={selectedId}
               favoriteIds={favoriteIds}
@@ -312,6 +338,34 @@ export default function ExploreMapPage() {
                 setNotice(`Location unavailable: ${msg}`)
               }}
             />
+
+            {commuteRoute && anchor && selectedListing && (
+              <div className="map-commute-pill">
+                <div className="commute-mode-group">
+                  <button
+                    type="button"
+                    className={`commute-mode-btn ${commuteMode === 'walking' ? 'is-active' : ''}`}
+                    onClick={() => setCommuteMode('walking')}
+                  >
+                    <Footprints size={13} /> Walk
+                  </button>
+                  <button
+                    type="button"
+                    className={`commute-mode-btn ${commuteMode === 'driving' ? 'is-active' : ''}`}
+                    onClick={() => setCommuteMode('driving')}
+                  >
+                    <Car size={13} /> Drive
+                  </button>
+                </div>
+                <div className="commute-summary">
+                  <strong>{commuteRoute.durationMinutes} min</strong>
+                  <span className="mono-caption">
+                    {(commuteRoute.distanceMeters / 1000).toFixed(1)} km to {anchor.label}
+                    {commuteRoute.estimatedFallback ? ' (est.)' : ''}
+                  </span>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 

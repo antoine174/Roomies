@@ -1,12 +1,12 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { LayerGroup, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { LayerGroup, MapContainer, Marker, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
 import type L from 'leaflet'
 import { Heart } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css'
-import type { AmenityPoi } from '../api/geoApi'
+import type { AmenityPoi, CommuteRoute } from '../api/geoApi'
 import type { MapListingDto } from '../types/listing'
 import {
   createAnchorPinIcon,
@@ -37,6 +37,7 @@ interface ListingMapProps {
   locateSeq: number
   anchor: MapAnchor | null
   amenities: AmenityPoi[]
+  commuteRoute: CommuteRoute | null
   hoveredListingId: number | null
   selectedListingId: number | null
   favoriteIds: Set<number>
@@ -133,6 +134,7 @@ export default function ListingMap({
   locateSeq,
   anchor,
   amenities,
+  commuteRoute,
   hoveredListingId,
   selectedListingId,
   favoriteIds,
@@ -264,6 +266,18 @@ export default function ListingMap({
             </Marker>
           ))}
         </LayerGroup>
+
+        {commuteRoute && commuteRoute.coordinates.length > 1 && (
+          <Polyline
+            positions={commuteRoute.coordinates}
+            pathOptions={{
+              color: commuteRoute.mode === 'walking' ? '#3d6348' : '#c4552d',
+              weight: 4,
+              opacity: 0.85,
+              dashArray: commuteRoute.estimatedFallback ? '6 8' : undefined,
+            }}
+          />
+        )}
       </MapContainer>
 
       {loading && (
