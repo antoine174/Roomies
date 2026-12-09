@@ -1,39 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import ListingCard from '../components/ListingCard'
+import ListingDetailsPanel from '../components/ListingDetailsPanel'
 import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
-import type {
-  GenderRestriction,
-  ListingCardDto,
-  ListingDetailsDto,
-  ListingType,
-  PageResponse,
-} from '../types/listing'
+import { deleteFavorite, getFavoriteIds, saveFavorite } from '../api/favoriteApi'
+import type { ListingCardDto, ListingDetailsDto, PageResponse } from '../types/listing'
 
 const PAGE_SIZE = 12
-
-function formatType(type: ListingType): string {
-  switch (type) {
-    case 'SHARED_ROOM':
-      return 'Shared Room'
-    case 'PRIVATE_ROOM':
-      return 'Private Room'
-    case 'APARTMENT':
-      return 'Apartment'
-  }
-}
-
-function formatGender(g: GenderRestriction): string {
-  switch (g) {
-    case 'FEMALE':
-      return 'Female Only'
-    case 'MALE':
-      return 'Male Only'
-    case 'ANY':
-      return 'Any Gender'
-  }
-}
 
 export default function HomePage() {
   const { user } = useAuth()
@@ -42,6 +17,9 @@ export default function HomePage() {
   const [pageData, setPageData] = useState<PageResponse<ListingCardDto> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(() => new Set())
+  const [busyFavoriteId, setBusyFavoriteId] = useState<number | null>(null)
 
   const [details, setDetails] = useState<ListingDetailsDto | null>(null)
   const [loadingDetails, setLoadingDetails] = useState(false)
@@ -67,6 +45,20 @@ export default function HomePage() {
     }
   }, [page])
 
+  useEffect(() => {
+    let active = true
+    getFavoriteIds()
+      .then(ids => {
+        if (active) setFavoriteIds(new Set(ids))
+      })
+      .catch(() => {
+        /* best-effort favorite state */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   function changePage(nextPage: number) {
     setLoading(true)
     setPage(nextPage)
@@ -83,6 +75,32 @@ export default function HomePage() {
       setDetailsError("Can't open a post")
     } finally {
       setLoadingDetails(false)
+    }
+  }
+
+  async function toggleFavorite(id: number) {
+    setBusyFavoriteId(id)
+    setError('')
+    const wasFavorited = favoriteIds.has(id)
+    try {
+      if (wasFavorited) {
+        await deleteFavorite(id)
+      } else {
+        await saveFavorite(id)
+      }
+      setFavoriteIds(prev => {
+        const next = new Set(prev)
+        if (wasFavorited) {
+          next.delete(id)
+        } else {
+          next.add(id)
+        }
+        return next
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update favorites')
+    } finally {
+      setBusyFavoriteId(null)
     }
   }
 
@@ -152,70 +170,14 @@ export default function HomePage() {
 
             <div className="listings-grid">
               {listings.map(item => (
-                <article
+                <ListingCard
                   key={item.id}
-                  className="listing-card"
-                  onClick={() => void openDetails(item.id)}
-                  tabIndex={0}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      void openDetails(item.id)
-                    }
-                  }}
-                >
-                  <div className="listing-visual">
-                    {item.coverUrl && (
-                      <img
-                        src={item.coverUrl}
-                        alt={item.title}
-                        className="listing-cover-img"
-                        onError={e => {
-                          ;(e.target as HTMLImageElement).style.display = 'none'
-                        }}
-                      />
-                    )}
-                    <div className="listing-visual-overlay">
-                      <span className="mono-tag listing-index-tag">#{item.id}</span>
-                      <span
-                        className={`cat-pill ${item.available ? 'cat-sage' : 'cat-terracotta'}`}
-                      >
-                        {item.available
-                          ? `${item.availableSpots} / ${item.capacity} spots`
-                          : 'Full'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="listing-card-body">
-                    <div className="listing-loc-line">
-                      <span className="eyebrow">
-                        {[item.areaName, item.governateName].filter(Boolean).join(' · ') ||
-                          'Location'}
-                      </span>
-                      <span className="mono-caption">{formatType(item.type)}</span>
-                    </div>
-
-                    <h2 className="listing-card-title">{item.title}</h2>
-
-                    <div className="listing-card-meta">
-                      {item.beds !== null && (
-                        <span className="mono-caption">{item.beds} beds</span>
-                      )}
-                      {item.availableFrom && (
-                        <span className="mono-caption">From {item.availableFrom}</span>
-                      )}
-                    </div>
-
-                    <div className="listing-card-foot">
-                      <div className="listing-price">
-                        <strong>{Number(item.price).toLocaleString()} EGP</strong>
-                        <span className="mono-caption">/ MO</span>
-                      </div>
-                      <span className="role-stamp">{formatGender(item.genderRestriction)}</span>
-                    </div>
-                  </div>
-                </article>
+                  item={item}
+                  isFavorited={favoriteIds.has(item.id)}
+                  favoriteBusy={busyFavoriteId === item.id}
+                  onSelect={id => void openDetails(id)}
+                  onToggleFavorite={id => void toggleFavorite(id)}
+                />
               ))}
             </div>
 
@@ -245,97 +207,14 @@ export default function HomePage() {
           </>
         )}
 
-        {/* Listing Details Panel (GET /listings/{id}) */}
-        {(loadingDetails || details) && (
-          <section className="details-panel" aria-live="polite">
-            {loadingDetails ? (
-              <div className="mono-caption">LOADING LISTING DETAILS…</div>
-            ) : (
-              details && (
-                <>
-                  <div className="details-panel-head">
-                    <div>
-                      <span className="eyebrow">
-                        {[details.areaName, details.governateName].filter(Boolean).join(' · ') ||
-                          'LISTING DETAILS'}
-                      </span>
-                      <h2 className="details-title">{details.title}</h2>
-                      {details.addressDetails && (
-                        <p className="details-address">{details.addressDetails}</p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-editorial-ghost btn-sm"
-                      onClick={() => setDetails(null)}
-                    >
-                      Close ×
-                    </button>
-                  </div>
-
-                  {details.imageUrls.length > 0 && (
-                    <div className="details-gallery">
-                      {details.imageUrls.map((url, idx) => (
-                        <img
-                          key={url}
-                          src={url}
-                          alt={`${details.title} photo ${idx + 1}`}
-                          className="details-gallery-img"
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="details-specs-grid">
-                    <div>
-                      <span className="mono-caption">PRICE</span>
-                      <strong>{Number(details.price).toLocaleString()} EGP / mo</strong>
-                    </div>
-                    <div>
-                      <span className="mono-caption">TYPE</span>
-                      <strong>{formatType(details.type)}</strong>
-                    </div>
-                    <div>
-                      <span className="mono-caption">GENDER POLICY</span>
-                      <strong>{formatGender(details.genderRestriction)}</strong>
-                    </div>
-                    <div>
-                      <span className="mono-caption">SPOTS / CAPACITY</span>
-                      <strong>
-                        {details.availableSpots} / {details.capacity}
-                      </strong>
-                    </div>
-                    {details.beds !== null && (
-                      <div>
-                        <span className="mono-caption">BEDS</span>
-                        <strong>{details.beds}</strong>
-                      </div>
-                    )}
-                    {details.availableFrom && (
-                      <div>
-                        <span className="mono-caption">AVAILABLE FROM</span>
-                        <strong>{details.availableFrom}</strong>
-                      </div>
-                    )}
-                    <div>
-                      <span className="mono-caption">COORDINATES</span>
-                      <strong>
-                        {details.latitude}, {details.longitude}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {details.rentalTerms && (
-                    <div className="details-terms">
-                      <span className="mono-caption">RENTAL TERMS</span>
-                      <p>{details.rentalTerms}</p>
-                    </div>
-                  )}
-                </>
-              )
-            )}
-          </section>
-        )}
+        <ListingDetailsPanel
+          loading={loadingDetails}
+          details={details}
+          isFavorited={details !== null && favoriteIds.has(details.id)}
+          favoriteBusy={details !== null && busyFavoriteId === details.id}
+          onToggleFavorite={id => void toggleFavorite(id)}
+          onClose={() => setDetails(null)}
+        />
       </main>
     </div>
   )
