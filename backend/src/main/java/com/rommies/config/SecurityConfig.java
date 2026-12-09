@@ -35,7 +35,7 @@ public class SecurityConfig {
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
           )
           .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/public/**", "/error", "/habits/**", "/listings/**", "/users/**").permitAll()
+            .requestMatchers("/api/public/**", "/error", "/habits/**", "/listings/**", "/api/listings/**", "/users/**").permitAll()
             .anyRequest().authenticated()
           )
           .addFilterBefore(firebaseAuthFilter, UsernamePasswordAuthenticationFilter.class);
