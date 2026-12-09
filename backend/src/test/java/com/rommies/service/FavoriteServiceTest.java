@@ -187,4 +187,27 @@ class FavoriteServiceTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
+
+    @Test
+    void deleteFavorite_deletesWhenPresent() {
+        Listing listing = new Listing();
+        listing.setListId(1L);
+        user.getFavoriteListings().add(listing);
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+
+        favoriteService.deleteFavorite(authDto, 1L);
+
+        assertThat(user.getFavoriteListings()).isEmpty();
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void deleteFavorite_throwsNotFound_whenMissing() {
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> favoriteService.deleteFavorite(authDto, 99L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(userRepository, never()).save(any());
+    }
 }

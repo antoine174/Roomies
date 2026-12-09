@@ -7,6 +7,7 @@ import com.rommies.service.FavoriteService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,6 +55,14 @@ public class FavoriteController {
             @AuthenticationPrincipal AuthenticationDto authenticationDto,
             @PathVariable Long listingId) {
         favoriteService.saveFavorite(authenticationDto, listingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{listingId}")
+    public ResponseEntity<Void> deleteFavorite(
+            @AuthenticationPrincipal AuthenticationDto authenticationDto,
+            @PathVariable Long listingId) {
+        favoriteService.deleteFavorite(authenticationDto, listingId);
         return ResponseEntity.noContent().build();
     }
 }

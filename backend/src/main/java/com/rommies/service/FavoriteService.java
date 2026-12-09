@@ -80,6 +80,16 @@ public class FavoriteService {
         }
     }
 
+    @Transactional
+    public void deleteFavorite(AuthenticationDto authenticationDto, Long listingId) {
+        User user = resolveUser(authenticationDto);
+        boolean removed = user.getFavoriteListings().removeIf(fav -> listingId.equals(fav.getListId()));
+        if (!removed) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Favorite not found");
+        }
+        userRepository.save(user);
+    }
+
     private User resolveUser(AuthenticationDto authenticationDto) {
         if (authenticationDto == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");

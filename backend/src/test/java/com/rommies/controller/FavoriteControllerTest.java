@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -94,6 +95,14 @@ class FavoriteControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(favoriteService).saveFavorite(eq(authDto), eq(1L));
+    }
+
+    @Test
+    void deleteFavorite_returnsNoContent() throws Exception {
+        mockMvc.perform(delete("/users/favorites/1").with(csrf()).with(authentication(authToken)))
+                .andExpect(status().isNoContent());
+
+        verify(favoriteService).deleteFavorite(eq(authDto), eq(1L));
     }
 
     @Test
