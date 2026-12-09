@@ -1451,3 +1451,160 @@ textarea {
 .rommies-cluster-badge.is-lg {
   background: var(--accent);
 }
+
+/* Search Bar & Filter Bar Overlay */
+.map-toolbar-overlay {
+  position: relative;
+  z-index: 25;
+  padding: 12px clamp(14px, 3vw, 28px);
+  background: rgba(250, 248, 244, 0.96);
+  border-bottom: 1px solid var(--border);
+}
+
+.map-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-search-input-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 400px;
+  display: flex;
+  align-items: center;
+}
+
+.map-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.map-search-input {
+  width: 100%;
+  padding: 8px 32px 8px 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 13.5px;
+}
+
+.map-search-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.map-clear-btn {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  padding: 3px;
+}
+
+.map-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-filter-select {
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-suggestions-menu {
+  position: absolute;
+  left: clamp(14px, 3vw, 28px);
+  top: calc(100% - 4px);
+  width: min(400px, calc(100vw - 28px));
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+  overflow: hidden;
+  z-index: 600;
+}
+
+.map-suggestion-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.map-suggestion-item:hover {
+  background: var(--bg-elevated);
+}
+
+.map-suggestion-pin {
+  margin-top: 2px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.map-suggestion-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.map-suggestion-text small {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.map-suggestion-state {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* Searched / GPS Anchor Pin */
+.rommies-anchor-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.rommies-anchor-pin {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(61, 99, 72, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rommies-anchor-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--sage);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}

@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
-import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet'
+import { MapContainer, Marker, TileLayer, Tooltip, useMapEvents } from 'react-leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
 import 'leaflet/dist/leaflet.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css'
 import type { MapListingDto } from '../types/listing'
 import {
+  createAnchorPinIcon,
   createClusterCustomIcon,
   createPricePillIcon,
   ensureLeafletIcons,
@@ -18,22 +19,41 @@ export interface MapBounds {
   maxLng: number
 }
 
+export interface MapAnchor {
+  lat: number
+  lng: number
+  label: string
+}
+
 interface ListingMapProps {
   listings: MapListingDto[]
   center: [number, number]
   zoom?: number
+  flyTarget: { lat: number; lng: number; zoom?: number; seq: number } | null
+  locateSeq: number
+  anchor: MapAnchor | null
   hoveredListingId: number | null
   selectedListingId: number | null
   loading?: boolean
   onHoverListing: (id: number | null) => void
   onSelectListing: (listing: MapListingDto) => void
   onBoundsChange: (bounds: MapBounds, center: [number, number]) => void
+  onLocationFound: (coords: [number, number]) => void
+  onLocationError: (message: string) => void
 }
 
-function ViewportListener({
+function MapController({
+  flyTarget,
+  locateSeq,
   onBoundsChange,
+  onLocationFound,
+  onLocationError,
 }: {
-  onBoundsChange: (bounds: MapBounds, center: [number, number]) => void
+  flyTarget: ListingMapProps['flyTarget']
+  locateSeq: number
+  onBoundsChange: ListingMapProps['onBoundsChange']
+  onLocationFound: ListingMapProps['onLocationFound']
+  onLocationError: ListingMapProps['onLocationError']
 }) {
   const map = useMapEvents({
     moveend() {
@@ -49,7 +69,25 @@ function ViewportListener({
         [c.lat, c.lng]
       )
     },
+    locationfound(e) {
+      map.flyTo([e.latlng.lat, e.latlng.lng], 14, { duration: 0.9 })
+      onLocationFound([e.latlng.lat, e.latlng.lng])
+    },
+    locationerror(e) {
+      onLocationError(e.message || 'Location permission denied')
+    },
   })
+
+  useEffect(() => {
+    if (!flyTarget) return
+    map.flyTo([flyTarget.lat, flyTarget.lng], flyTarget.zoom ?? 14, { duration: 0.9 })
+  }, [flyTarget, map])
+
+  useEffect(() => {
+    if (locateSeq === 0) return
+    map.locate({ setView: false, maxZoom: 14, timeout: 8000 })
+  }, [locateSeq, map])
+
   return null
 }
 
@@ -57,12 +95,17 @@ export default function ListingMap({
   listings,
   center,
   zoom = 13,
+  flyTarget,
+  locateSeq,
+  anchor,
   hoveredListingId,
   selectedListingId,
   loading = false,
   onHoverListing,
   onSelectListing,
   onBoundsChange,
+  onLocationFound,
+  onLocationError,
 }: ListingMapProps) {
   useEffect(() => {
     ensureLeafletIcons()
@@ -76,7 +119,21 @@ export default function ListingMap({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <ViewportListener onBoundsChange={onBoundsChange} />
+        <MapController
+          flyTarget={flyTarget}
+          locateSeq={locateSeq}
+          onBoundsChange={onBoundsChange}
+          onLocationFound={onLocationFound}
+          onLocationError={onLocationError}
+        />
+
+        {anchor && (
+          <Marker position={[anchor.lat, anchor.lng]} icon={createAnchorPinIcon(anchor.label)}>
+            <Tooltip direction="top" offset={[0, -8]}>
+              {anchor.label}
+            </Tooltip>
+          </Marker>
+        )}
 
         <MarkerClusterGroup
           chunkedLoading
