@@ -1,0 +1,64 @@
+import L from 'leaflet'
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
+import markerIcon from 'leaflet/dist/images/marker-icon.png'
+import markerShadow from 'leaflet/dist/images/marker-shadow.png'
+
+let initialized = false
+
+/**
+ * Fixes broken default Leaflet marker icons when bundled with Vite.
+ */
+export function ensureLeafletIcons(): void {
+  if (initialized) return
+  initialized = true
+  delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: markerIcon2x,
+    iconUrl: markerIcon,
+    shadowUrl: markerShadow,
+  })
+}
+
+export function createPricePillIcon(
+  price: number,
+  isHovered: boolean,
+  isSelected: boolean,
+  available: boolean
+): L.DivIcon {
+  const label = `${Number(price).toLocaleString()} EGP`
+  const stateClass = isSelected
+    ? 'is-selected'
+    : isHovered
+      ? 'is-hovered'
+      : !available
+        ? 'is-full'
+        : ''
+
+  return L.divIcon({
+    className: 'rommies-price-pin-wrapper',
+    html: `<span class="rommies-price-pin ${stateClass}">${label}</span>`,
+    iconSize: [0, 0],
+    iconAnchor: [42, 16],
+    popupAnchor: [0, -18],
+  })
+}
+
+export function createClusterCustomIcon(cluster: { getChildCount: () => number }): L.DivIcon {
+  const count = cluster.getChildCount()
+  const sizeClass = count >= 20 ? 'is-lg' : count >= 8 ? 'is-md' : 'is-sm'
+  return L.divIcon({
+    className: 'rommies-cluster-wrapper',
+    html: `<span class="rommies-cluster-badge ${sizeClass}">${count}</span>`,
+    iconSize: [36, 36],
+  })
+}
+
+export function createAnchorPinIcon(label: string): L.DivIcon {
+  const safe = label.replace(/[<>&"']/g, '')
+  return L.divIcon({
+    className: 'rommies-anchor-wrapper',
+    html: `<span class="rommies-anchor-pin" title="${safe}"><span class="rommies-anchor-dot"></span></span>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+  })
+}

@@ -103,3 +103,33 @@ export interface CloudinaryUploadResult {
   bytes: number
   secure_url?: string
 }
+
+/** Mirrors backend com.rommies.dto.MapListingDto */
+export interface MapListingDto {
+  id: number
+  title: string
+  latitude: number
+  longitude: number
+  addressDetails: string | null
+  price: number
+  capacity: number
+  beds: number | null
+  availableSpots: number
+  available: boolean
+  availableFrom: string | null
+  type: ListingType
+  genderRestriction: GenderRestriction
+  areaId: number | null
+  areaName: string | null
+  governateName: string | null
+  coverPublicId: string | null
+  coverUrl: string | null
+  distanceKm: number | null
+}
+
+export interface ListingMapFilters {
+  maxPrice?: number
+  minBeds?: number
+  genderRestriction?: GenderRestriction
+  areaId?: number
+}

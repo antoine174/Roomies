@@ -1,10 +1,12 @@
-import { apiRequest } from './client'
+import { API_BASE, apiRequest, getAuthHeaders } from './client'
 import type {
   CloudinaryUploadResult,
   CreateListingRequest,
   ListingCardDto,
   ListingDetailsDto,
+  ListingMapFilters,
   ListingResponse,
+  MapListingDto,
   PageResponse,
   SaveMediaRequest,
   UploadSignature,
@@ -112,4 +114,75 @@ export async function uploadListingMedia(
   })
 
   return uploaded
+}
+
+function buildFilterParams(filters?: ListingMapFilters): URLSearchParams {
+  const params = new URLSearchParams()
+  if (!filters) return params
+  if (filters.maxPrice !== undefined && filters.maxPrice > 0) {
+    params.set('maxPrice', String(filters.maxPrice))
+  }
+  if (filters.minBeds !== undefined && filters.minBeds > 0) {
+    params.set('minBeds', String(filters.minBeds))
+  }
+  if (filters.genderRestriction) {
+    params.set('genderRestriction', filters.genderRestriction)
+  }
+  if (filters.areaId !== undefined) {
+    params.set('areaId', String(filters.areaId))
+  }
+  return params
+}
+
+async function fetchMapJson<T>(path: string, externalSignal?: AbortSignal): Promise<T> {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 8000)
+
+  const onExternalAbort = () => controller.abort()
+  externalSignal?.addEventListener('abort', onExternalAbort)
+
+  try {
+    const headers = await getAuthHeaders()
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers,
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      const msg = await res.text().catch(() => '')
+      throw new Error(msg || `Map request failed (${res.status})`)
+    }
+    return (await res.json()) as T
+  } finally {
+    window.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onExternalAbort)
+  }
+}
+
+/** GET /api/listings/nearby */
+export function getNearbyListings(
+  lat: number,
+  lng: number,
+  radiusKm = 5,
+  filters?: ListingMapFilters,
+  signal?: AbortSignal
+): Promise<MapListingDto[]> {
+  const params = buildFilterParams(filters)
+  params.set('lat', lat.toFixed(6))
+  params.set('lng', lng.toFixed(6))
+  params.set('radiusKm', String(radiusKm))
+  return fetchMapJson<MapListingDto[]>(`/api/listings/nearby?${params.toString()}`, signal)
+}
+
+/** GET /api/listings/bounds */
+export function getListingsInBounds(
+  bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number },
+  filters?: ListingMapFilters,
+  signal?: AbortSignal
+): Promise<MapListingDto[]> {
+  const params = buildFilterParams(filters)
+  params.set('minLat', bounds.minLat.toFixed(6))
+  params.set('maxLat', bounds.maxLat.toFixed(6))
+  params.set('minLng', bounds.minLng.toFixed(6))
+  params.set('maxLng', bounds.maxLng.toFixed(6))
+  return fetchMapJson<MapListingDto[]>(`/api/listings/bounds?${params.toString()}`, signal)
 }
