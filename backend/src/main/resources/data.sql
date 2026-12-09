@@ -215,3 +215,11 @@ JOIN categories c ON c.name = CASE
     ) THEN 'religious'
 END
 ON CONFLICT (category_id, habit_id) DO NOTHING;
+
+-- changeset team:4
+CREATE TABLE IF NOT EXISTS user_favorites (
+    user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    list_id BIGINT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
+    created_at TIMESTAMP NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, list_id)
+);
