@@ -17,9 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * Endpoints for viewing, saving, and removing the authenticated user's favorite listings.
- */
 @RestController
 @RequestMapping("/users/favorites")
 public class FavoriteController {

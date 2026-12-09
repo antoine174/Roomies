@@ -12,9 +12,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Repository for querying a user's favorite listings in card, detail, and ID-list views.
- */
 public interface FavoriteRepository extends JpaRepository<Listing, Long> {
 
     @Query(value = """
@@ -27,7 +24,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     left join Governate g on g.id = a.governateId
     left join ListingMedia m on m.listId = l.listId and m.cover = true
     where u.id = :userId
-      and l.status in (com.rommies.enums.ListingStatus.APPROVED, com.rommies.enums.ListingStatus.PENDING)
+      and l.status = com.rommies.enums.ListingStatus.APPROVED
     order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
     """,
     countQuery = """
@@ -35,7 +32,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     from User u
     join u.favoriteListings l
     where u.id = :userId
-      and l.status in (com.rommies.enums.ListingStatus.APPROVED, com.rommies.enums.ListingStatus.PENDING)
+      and l.status = com.rommies.enums.ListingStatus.APPROVED
     """)
     Page<ListingCardRow> findFavoriteListings(@Param("userId") Long userId, Pageable pageable);
 

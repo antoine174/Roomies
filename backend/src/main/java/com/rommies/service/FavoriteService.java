@@ -22,9 +22,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-/**
- * Manages a user's saved favorite listings and exposes card and detail views matching home listings.
- */
 @Service
 public class FavoriteService {
 
