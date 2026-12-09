@@ -4,12 +4,15 @@ import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingDetailsRow;
+import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.entity.User;
+import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.FavoriteRepository;
 import com.rommies.repository.ListingMediaRepository;
 import com.rommies.repository.UserRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -58,6 +61,23 @@ public class FavoriteService {
     public List<Long> getFavoriteListingIds(AuthenticationDto authenticationDto) {
         User user = resolveUser(authenticationDto);
         return favoriteRepository.findFavoriteListingIds(user.getId());
+    }
+
+    @Transactional
+    public void saveFavorite(AuthenticationDto authenticationDto, Long listingId) {
+        User user = resolveUser(authenticationDto);
+        Listing listing = favoriteRepository.findById(listingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        if (listing.getStatus() == ListingStatus.DECLINED) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
+        }
+
+        boolean alreadySaved = user.getFavoriteListings().stream()
+                .anyMatch(fav -> listingId.equals(fav.getListId()));
+        if (!alreadySaved) {
+            user.getFavoriteListings().add(listing);
+            userRepository.save(user);
+        }
     }
 
     private User resolveUser(AuthenticationDto authenticationDto) {

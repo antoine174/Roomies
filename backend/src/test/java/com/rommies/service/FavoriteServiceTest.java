@@ -5,8 +5,10 @@ import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsDto;
+import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.entity.User;
+import com.rommies.enums.ListingStatus;
 import com.rommies.enums.Role;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.FavoriteRepository;
@@ -31,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -132,5 +135,56 @@ class FavoriteServiceTest {
         List<Long> ids = favoriteService.getFavoriteListingIds(authDto);
 
         assertThat(ids).containsExactly(3L, 1L);
+    }
+
+    @Test
+    void saveFavorite_persistsFavorite_whenListingExistsAndNotYetSaved() {
+        Listing listing = new Listing();
+        listing.setListId(1L);
+        listing.setStatus(ListingStatus.APPROVED);
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+        when(favoriteRepository.findById(1L)).thenReturn(Optional.of(listing));
+
+        favoriteService.saveFavorite(authDto, 1L);
+
+        assertThat(user.getFavoriteListings()).containsExactly(listing);
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void saveFavorite_isIdempotent_whenAlreadySaved() {
+        Listing existingFavorite = new Listing();
+        existingFavorite.setListId(1L);
+        existingFavorite.setStatus(ListingStatus.APPROVED);
+        user.getFavoriteListings().add(existingFavorite);
+
+        Listing listing = new Listing();
+        listing.setListId(1L);
+        listing.setStatus(ListingStatus.APPROVED);
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+        when(favoriteRepository.findById(1L)).thenReturn(Optional.of(listing));
+
+        favoriteService.saveFavorite(authDto, 1L);
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void saveFavorite_throwsNotFound_whenListingMissingOrDeclined() {
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+        when(favoriteRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> favoriteService.saveFavorite(authDto, 99L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+
+        Listing declined = new Listing();
+        declined.setListId(2L);
+        declined.setStatus(ListingStatus.DECLINED);
+        when(favoriteRepository.findById(2L)).thenReturn(Optional.of(declined));
+
+        assertThatThrownBy(() -> favoriteService.saveFavorite(authDto, 2L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 }
