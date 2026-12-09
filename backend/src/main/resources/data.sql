@@ -193,3 +193,7 @@ JOIN categories c ON c.name = CASE
     ) THEN 'religious'
 END
 ON CONFLICT (category_id, habit_id) DO NOTHING;
+
+-- changeset team:4
+CREATE INDEX IF NOT EXISTS idx_listing_status_lat_lng
+    ON listing (status, latitude, longitude);
