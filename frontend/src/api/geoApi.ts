@@ -78,16 +78,47 @@ export interface AmenityPoi {
   lng: number
 }
 
-const OVERPASS_TAG_FILTERS: Record<AmenityCategory, string> = {
-  hospital: '["amenity"="hospital"]',
-  restaurant: '["amenity"="restaurant"]',
-  school: '["amenity"~"^(school|university|college)$"]',
-  pharmacy: '["amenity"="pharmacy"]',
-  supermarket: '["shop"="supermarket"]',
+const OVERPASS_TAG_CLAUSES: Record<AmenityCategory, string[]> = {
+  hospital: ['["amenity"="hospital"]'],
+  restaurant: ['["amenity"="restaurant"]'],
+  school: ['["amenity"="school"]', '["amenity"="university"]', '["amenity"="college"]'],
+  pharmacy: ['["amenity"="pharmacy"]'],
+  supermarket: ['["shop"="supermarket"]'],
 }
 
-// In-memory client cache to prevent redundant Overpass requests when toggling chips
+const NOMINATIM_POI_QUERIES: Record<
+  AmenityCategory,
+  { q: string; match: (category?: string, type?: string) => boolean }
+> = {
+  hospital: {
+    q: 'hospital',
+    match: (cat, type) =>
+      (cat === 'amenity' || cat === 'healthcare') &&
+      (type === 'hospital' || type === 'clinic' || type === 'doctors'),
+  },
+  restaurant: {
+    q: 'restaurant',
+    match: (cat, type) =>
+      cat === 'amenity' && (type === 'restaurant' || type === 'fast_food' || type === 'cafe'),
+  },
+  school: {
+    q: 'school',
+    match: (cat, type) =>
+      cat === 'amenity' && (type === 'school' || type === 'university' || type === 'college'),
+  },
+  pharmacy: {
+    q: 'pharmacy',
+    match: (cat, type) => cat === 'amenity' && type === 'pharmacy',
+  },
+  supermarket: {
+    q: 'supermarket',
+    match: (cat, type) => cat === 'shop' && (type === 'supermarket' || type === 'convenience'),
+  },
+}
+
+// In-memory client cache to prevent redundant POI requests when toggling chips
 const amenityCache = new Map<string, AmenityPoi[]>()
+let overpassCooldownUntil = 0
 
 function amenityCacheKey(
   lat: number,
@@ -98,9 +129,190 @@ function amenityCacheKey(
   return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radiusMeters}:${category}`
 }
 
+export function getCachedAmenities(
+  lat: number,
+  lng: number,
+  categories: AmenityCategory[],
+  radiusMeters = 1000
+): AmenityPoi[] {
+  const result: AmenityPoi[] = []
+  for (const cat of categories) {
+    const hit = amenityCache.get(amenityCacheKey(lat, lng, radiusMeters, cat))
+    if (hit) result.push(...hit)
+  }
+  return result
+}
+
+async function fetchFromOverpass(
+  lat: number,
+  lng: number,
+  categories: AmenityCategory[],
+  radiusMeters: number,
+  externalSignal?: AbortSignal
+): Promise<Map<AmenityCategory, AmenityPoi[]>> {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 6000)
+  const onAbort = () => controller.abort()
+  externalSignal?.addEventListener('abort', onAbort)
+
+  const clauses = categories
+    .flatMap(cat =>
+      OVERPASS_TAG_CLAUSES[cat].map(
+        filter =>
+          `node${filter}(around:${radiusMeters},${lat},${lng});way${filter}(around:${radiusMeters},${lat},${lng});`
+      )
+    )
+    .join('\n')
+
+  const query = `[out:json][timeout:6];(\n${clauses}\n);out center 60;`
+
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: new URLSearchParams({ data: query }).toString(),
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      throw new Error(`Overpass unavailable (${res.status})`)
+    }
+
+    const data = (await res.json()) as {
+      elements?: Array<{
+        id: number
+        type: string
+        lat?: number
+        lon?: number
+        center?: { lat: number; lon: number }
+        tags?: Record<string, string>
+      }>
+    }
+
+    const grouped = new Map<AmenityCategory, AmenityPoi[]>()
+    for (const cat of categories) {
+      grouped.set(cat, [])
+    }
+
+    for (const el of data.elements ?? []) {
+      const pLat = el.lat ?? el.center?.lat
+      const pLng = el.lon ?? el.center?.lon
+      if (pLat === undefined || pLng === undefined) continue
+
+      const category = classifyOsmTags(el.tags)
+      if (!category || !grouped.has(category)) continue
+
+      grouped.get(category)!.push({
+        id: `${el.type}-${el.id}`,
+        category,
+        name: el.tags?.name || el.tags?.['name:en'] || formatCategoryFallback(category),
+        lat: pLat,
+        lng: pLng,
+      })
+    }
+    return grouped
+  } finally {
+    window.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onAbort)
+  }
+}
+
+async function fetchCategoryFromNominatim(
+  lat: number,
+  lng: number,
+  category: AmenityCategory,
+  radiusMeters: number,
+  externalSignal?: AbortSignal
+): Promise<AmenityPoi[]> {
+  const latDelta = radiusMeters / 111045
+  const lngDelta = radiusMeters / (111045 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)))
+  const viewbox = [
+    (lng - lngDelta).toFixed(6),
+    (lat + latDelta).toFixed(6),
+    (lng + lngDelta).toFixed(6),
+    (lat - latDelta).toFixed(6),
+  ].join(',')
+
+  const spec = NOMINATIM_POI_QUERIES[category]
+  const params = new URLSearchParams({
+    q: spec.q,
+    format: 'jsonv2',
+    bounded: '1',
+    viewbox,
+    limit: '15',
+  })
+
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 7000)
+  const onAbort = () => controller.abort()
+  externalSignal?.addEventListener('abort', onAbort)
+
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new Error(`Nominatim POI lookup failed (${res.status})`)
+
+    const raw = (await res.json()) as Array<{
+      place_id: number
+      lat: string
+      lon: string
+      name?: string
+      display_name: string
+      category?: string
+      type?: string
+    }>
+
+    const pois: AmenityPoi[] = []
+    for (const item of raw) {
+      const pLat = Number(item.lat)
+      const pLng = Number(item.lon)
+      if (Number.isNaN(pLat) || Number.isNaN(pLng)) continue
+      if (haversineMeters([lat, lng], [pLat, pLng]) > radiusMeters * 1.15) continue
+      if (item.category && !spec.match(item.category, item.type)) continue
+
+      const label =
+        item.name?.trim() ||
+        item.display_name.split(',')[0]?.trim() ||
+        formatCategoryFallback(category)
+
+      pois.push({
+        id: `nom-${item.place_id}`,
+        category,
+        name: label,
+        lat: pLat,
+        lng: pLng,
+      })
+    }
+    return pois
+  } finally {
+    window.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onAbort)
+  }
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+    const id = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      window.clearTimeout(id)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 /**
- * Fetches OSM points of interest within radiusMeters (default 1000 m) via Overpass API,
- * serving cached categories immediately and querying only missing categories.
+ * Fetches OSM points of interest within radiusMeters (default 1000 m),
+ * serving cached categories immediately, trying Overpass API, and falling back
+ * to Nominatim bounded search if Overpass is overloaded or timed out.
  */
 export async function fetchNearbyAmenities(
   lat: number,
@@ -128,75 +340,55 @@ export async function fetchNearbyAmenities(
     return cachedPois
   }
 
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
-  const onAbort = () => controller.abort()
-  externalSignal?.addEventListener('abort', onAbort)
-
-  const clauses = missingCategories
-    .map(cat => {
-      const filter = OVERPASS_TAG_FILTERS[cat]
-      return `node${filter}(around:${radiusMeters},${lat},${lng});way${filter}(around:${radiusMeters},${lat},${lng});`
-    })
-    .join('\n')
-
-  const query = `[out:json][timeout:8];(\n${clauses}\n);out center 40;`
-
-  try {
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: new URLSearchParams({ data: query }).toString(),
-      signal: controller.signal,
-    })
-    if (!res.ok) {
-      throw new Error(`Overpass unavailable (${res.status})`)
+  // Try Overpass first unless it recently timed out/failed (2-minute circuit breaker)
+  if (Date.now() >= overpassCooldownUntil) {
+    try {
+      const grouped = await fetchFromOverpass(
+        lat,
+        lng,
+        missingCategories,
+        radiusMeters,
+        externalSignal
+      )
+      const freshPois: AmenityPoi[] = []
+      for (const [cat, pois] of grouped.entries()) {
+        amenityCache.set(amenityCacheKey(lat, lng, radiusMeters, cat), pois)
+        freshPois.push(...pois)
+      }
+      return [...cachedPois, ...freshPois]
+    } catch (err) {
+      if (externalSignal?.aborted) throw err
+      overpassCooldownUntil = Date.now() + 120_000
     }
-
-    const data = (await res.json()) as {
-      elements?: Array<{
-        id: number
-        type: string
-        lat?: number
-        lon?: number
-        center?: { lat: number; lon: number }
-        tags?: Record<string, string>
-      }>
-    }
-
-    const grouped = new Map<AmenityCategory, AmenityPoi[]>()
-    for (const cat of missingCategories) {
-      grouped.set(cat, [])
-    }
-
-    for (const el of data.elements ?? []) {
-      const pLat = el.lat ?? el.center?.lat
-      const pLng = el.lon ?? el.center?.lon
-      if (pLat === undefined || pLng === undefined) continue
-
-      const category = classifyOsmTags(el.tags)
-      if (!category || !grouped.has(category)) continue
-
-      grouped.get(category)!.push({
-        id: `${el.type}-${el.id}`,
-        category,
-        name: el.tags?.name || el.tags?.['name:en'] || formatCategoryFallback(category),
-        lat: pLat,
-        lng: pLng,
-      })
-    }
-
-    const freshPois: AmenityPoi[] = []
-    for (const [cat, pois] of grouped.entries()) {
-      amenityCache.set(amenityCacheKey(lat, lng, radiusMeters, cat), pois)
-      freshPois.push(...pois)
-    }
-
-    return [...cachedPois, ...freshPois]
-  } finally {
-    window.clearTimeout(timer)
-    externalSignal?.removeEventListener('abort', onAbort)
   }
+
+  // Fallback: Nominatim bounded search spaced gently to respect public rate limits
+  const fallbackPois: AmenityPoi[] = []
+  let fetchedAny = false
+
+  for (let i = 0; i < missingCategories.length; i++) {
+    if (externalSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+    if (i > 0) {
+      await sleep(350, externalSignal)
+    }
+    const cat = missingCategories[i]
+    try {
+      const pois = await fetchCategoryFromNominatim(lat, lng, cat, radiusMeters, externalSignal)
+      amenityCache.set(amenityCacheKey(lat, lng, radiusMeters, cat), pois)
+      fallbackPois.push(...pois)
+      fetchedAny = true
+    } catch (err) {
+      if (externalSignal?.aborted) throw err
+    }
+  }
+
+  if (!fetchedAny && cachedPois.length === 0) {
+    throw new Error('Nearby amenities service timed out — try again shortly.')
+  }
+
+  return [...cachedPois, ...fallbackPois]
 }
 
 function classifyOsmTags(tags?: Record<string, string>): AmenityCategory | null {

@@ -1380,8 +1380,21 @@ textarea {
   left: 50%;
   transform: translateX(-50%);
   z-index: 500;
-  max-width: 440px;
+  max-width: min(440px, calc(100% - 32px));
   margin: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.map-banner-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
 }
 
 /* Price-Pill Markers */

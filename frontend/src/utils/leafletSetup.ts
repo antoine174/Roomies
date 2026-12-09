@@ -20,12 +20,18 @@ export function ensureLeafletIcons(): void {
   })
 }
 
+const pricePillCache = new Map<string, L.DivIcon>()
+
 export function createPricePillIcon(
   price: number,
   isHovered: boolean,
   isSelected: boolean,
   available: boolean
 ): L.DivIcon {
+  const cacheKey = `${price}:${isHovered}:${isSelected}:${available}`
+  const cached = pricePillCache.get(cacheKey)
+  if (cached) return cached
+
   const label = `${Number(price).toLocaleString()} EGP`
   const stateClass = isSelected
     ? 'is-selected'
@@ -35,13 +41,15 @@ export function createPricePillIcon(
         ? 'is-full'
         : ''
 
-  return L.divIcon({
+  const icon = L.divIcon({
     className: 'rommies-price-pin-wrapper',
     html: `<span class="rommies-price-pin ${stateClass}">${label}</span>`,
     iconSize: [0, 0],
     iconAnchor: [42, 16],
     popupAnchor: [0, -18],
   })
+  pricePillCache.set(cacheKey, icon)
+  return icon
 }
 
 export function createClusterCustomIcon(cluster: { getChildCount: () => number }): L.DivIcon {

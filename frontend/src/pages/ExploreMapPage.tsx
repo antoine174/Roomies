@@ -19,6 +19,7 @@ import { getListingDetails, getListingsInBounds, getNearbyListings } from '../ap
 import {
   fetchCommuteRoute,
   fetchNearbyAmenities,
+  getCachedAmenities,
   type AmenityCategory,
   type AmenityPoi,
   type CommuteMode,
@@ -47,6 +48,16 @@ const DEFAULT_BOUNDS: MapBounds = {
   maxLng: 30.02,
 }
 const FAVORITES_KEY = 'rommies:favorites'
+const BOUNDS_EPSILON = 0.001
+
+function hasBoundsChanged(prev: MapBounds, next: MapBounds): boolean {
+  return (
+    Math.abs(prev.minLat - next.minLat) > BOUNDS_EPSILON ||
+    Math.abs(prev.maxLat - next.maxLat) > BOUNDS_EPSILON ||
+    Math.abs(prev.minLng - next.minLng) > BOUNDS_EPSILON ||
+    Math.abs(prev.maxLng - next.maxLng) > BOUNDS_EPSILON
+  )
+}
 
 function loadFavorites(): Set<number> {
   try {
@@ -139,28 +150,40 @@ export default function ExploreMapPage() {
   useEffect(() => {
     if (activeAmenities.length === 0) {
       setAmenities([])
+      setLoadingAmenities(false)
       return
     }
     const targetLat = selectedListing ? Number(selectedListing.latitude) : mapCenter[0]
     const targetLng = selectedListing ? Number(selectedListing.longitude) : mapCenter[1]
+
+    // Show any already-cached categories immediately while debouncing uncached clicks
+    const cached = getCachedAmenities(targetLat, targetLng, activeAmenities, 1000)
+    if (cached.length > 0) {
+      setAmenities(cached)
+    }
+
     const controller = new AbortController()
-    setLoadingAmenities(true)
+    const timer = window.setTimeout(() => {
+      setLoadingAmenities(true)
+      fetchNearbyAmenities(targetLat, targetLng, activeAmenities, 1000, controller.signal)
+        .then(pois => {
+          setAmenities(pois)
+          setNotice('')
+        })
+        .catch(err => {
+          if ((err as Error).name === 'AbortError') return
+          setAmenities(cached)
+          setNotice('Nearby amenities service timed out — try again shortly.')
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingAmenities(false)
+        })
+    }, 350)
 
-    fetchNearbyAmenities(targetLat, targetLng, activeAmenities, 1000, controller.signal)
-      .then(pois => {
-        setAmenities(pois)
-        setNotice('')
-      })
-      .catch(err => {
-        if ((err as Error).name === 'AbortError') return
-        setAmenities([])
-        setNotice('Nearby amenities service timed out — try again shortly.')
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingAmenities(false)
-      })
-
-    return () => controller.abort()
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
   }, [activeAmenities, mapCenter, selectedListing])
 
   useEffect(() => {
@@ -190,7 +213,7 @@ export default function ExploreMapPage() {
   // TODO(SCRUM-64): Hydrate initial favorites from GET /api/favorites and replace
   // localStorage persistence below with optimistic POST/DELETE /api/favorites/{id}
   // once the SCRUM-64 Favorites API branch is merged.
-  function handleToggleFavorite(id: number) {
+  const handleToggleFavorite = useCallback((id: number) => {
     setFavoriteIds(prev => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -202,14 +225,18 @@ export default function ExploreMapPage() {
       }
       return next
     })
-  }
+  }, [])
 
-  function handlePinClick(listing: MapListingDto) {
+  const handlePinClick = useCallback((listing: MapListingDto) => {
     setSelectedId(listing.id)
     cardRefs.current[listing.id]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }
+  }, [])
 
-  async function handleViewDetails(id: number) {
+  const handleCardSelect = useCallback((listing: MapListingDto) => {
+    setSelectedId(listing.id)
+  }, [])
+
+  const handleViewDetails = useCallback(async (id: number) => {
     setLoadingDetails(true)
     try {
       setDetails(await getListingDetails(id))
@@ -218,7 +245,27 @@ export default function ExploreMapPage() {
     } finally {
       setLoadingDetails(false)
     }
-  }
+  }, [])
+
+  const handleBoundsChange = useCallback(
+    (bounds: MapBounds, nextCenter: [number, number]) => {
+      setMapCenter(nextCenter)
+      if (!anchor && hasBoundsChanged(latestBoundsRef.current, bounds)) {
+        runBounds(bounds, filters)
+      }
+    },
+    [anchor, filters, runBounds]
+  )
+
+  const handleLocationFound = useCallback(([lat, lng]: [number, number]) => {
+    setLocating(false)
+    setAnchor({ lat, lng, label: 'Your location' })
+  }, [])
+
+  const handleLocationError = useCallback((msg: string) => {
+    setLocating(false)
+    setNotice(`Location unavailable: ${msg}`)
+  }, [])
 
   function handleSelectPlace(place: PlaceSuggestion) {
     setNotice('')
@@ -265,12 +312,6 @@ export default function ExploreMapPage() {
           {loadingAmenities && <span className="mono-caption">Loading POIs…</span>}
         </div>
 
-        {notice && (
-          <div className="map-error-banner editorial-alert is-error" role="alert">
-            {notice}
-          </div>
-        )}
-
         <div className={`map-split-layout show-${mobileView}`}>
           <section className="map-list-pane" aria-label="Listings in view">
             <div className="map-list-header">
@@ -299,7 +340,7 @@ export default function ExploreMapPage() {
                       cardRefs.current[item.id] = el
                     }}
                     onHover={setHoveredId}
-                    onSelect={listing => setSelectedId(listing.id)}
+                    onSelect={handleCardSelect}
                     onViewDetails={handleViewDetails}
                     onToggleFavorite={handleToggleFavorite}
                   />
@@ -309,6 +350,20 @@ export default function ExploreMapPage() {
           </section>
 
           <section className="map-view-pane" aria-label="Interactive map">
+            {notice && (
+              <div className="map-error-banner editorial-alert is-error" role="alert">
+                <span>{notice}</span>
+                <button
+                  type="button"
+                  className="map-banner-close"
+                  aria-label="Dismiss notice"
+                  onClick={() => setNotice('')}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
             <ListingMap
               listings={listings}
               center={DEFAULT_CENTER}
@@ -325,18 +380,9 @@ export default function ExploreMapPage() {
               onSelectListing={handlePinClick}
               onViewDetails={handleViewDetails}
               onToggleFavorite={handleToggleFavorite}
-              onBoundsChange={(bounds, nextCenter) => {
-                setMapCenter(nextCenter)
-                if (!anchor) runBounds(bounds, filters)
-              }}
-              onLocationFound={([lat, lng]) => {
-                setLocating(false)
-                setAnchor({ lat, lng, label: 'Your location' })
-              }}
-              onLocationError={msg => {
-                setLocating(false)
-                setNotice(`Location unavailable: ${msg}`)
-              }}
+              onBoundsChange={handleBoundsChange}
+              onLocationFound={handleLocationFound}
+              onLocationError={handleLocationError}
             />
 
             {commuteRoute && anchor && selectedListing && (
