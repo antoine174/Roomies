@@ -32,6 +32,12 @@ export default function Navbar() {
           >
             Listings
           </NavLink>
+          <NavLink
+            to="/map"
+            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+          >
+            Map View
+          </NavLink>
           {user?.role !== 'SEEKER' && (
             <NavLink
               to="/upload"

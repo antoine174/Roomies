@@ -1332,3 +1332,122 @@ textarea {
     grid-column: span 1;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   INTERACTIVE MAP DISCOVERY (/map)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.map-page-shell {
+  position: relative;
+  flex: 1;
+  height: calc(100svh - 65px);
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-canvas-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 460px;
+}
+
+.rommies-leaflet-map {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  font-family: var(--font-sans);
+}
+
+.map-loading-pill {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 450;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(250, 248, 244, 0.94);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-subtle);
+}
+
+.map-error-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  max-width: 440px;
+  margin: 0;
+}
+
+/* Price-Pill Markers */
+.rommies-price-pin-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.rommies-price-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--bg-ink);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(24, 22, 20, 0.16);
+  transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.rommies-price-pin:hover,
+.rommies-price-pin.is-hovered {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
+.rommies-price-pin.is-selected {
+  background: var(--bg-ink);
+  color: var(--bg-surface);
+  border-color: var(--bg-ink);
+  transform: scale(1.1);
+}
+
+.rommies-price-pin.is-full {
+  opacity: 0.72;
+}
+
+/* Cluster Badges */
+.rommies-cluster-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.rommies-cluster-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-ink);
+  color: var(--bg-surface);
+  border: 2px solid var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(24, 22, 20, 0.28);
+}
+
+.rommies-cluster-badge.is-lg {
+  background: var(--accent);
+}
