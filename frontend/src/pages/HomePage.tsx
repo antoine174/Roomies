@@ -37,7 +37,7 @@ function formatGender(g: GenderRestriction): string {
 
 export default function HomePage() {
   const { user } = useAuth()
-  const canUpload = user?.role !== 'SEEKER'
+  const canUpload = user?.role === 'LISTER'
   const [page, setPage] = useState(0)
   const [pageData, setPageData] = useState<PageResponse<ListingCardDto> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -176,9 +176,9 @@ export default function HomePage() {
                       />
                     )}
                     <div className="listing-visual-overlay">
-                      <span className="mono-tag listing-index-tag">#{item.id}</span>
                       <span
-                        className={`cat-pill ${item.available ? 'cat-sage' : 'cat-terracotta'}`}
+                        className="mono-tag listing-index-tag"
+                        style={{ marginLeft: 'auto', color: item.available ? 'var(--sage)' : 'var(--accent)' }}
                       >
                         {item.available
                           ? `${item.availableSpots} / ${item.capacity} spots`
