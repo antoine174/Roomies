@@ -1,0 +1,124 @@
+import type { ListingDetailsDto } from '../types/listing'
+import { formatGender, formatType } from '../utils/listingFormat'
+
+interface ListingDetailsPanelProps {
+  loading: boolean
+  details: ListingDetailsDto | null
+  isFavorited: boolean
+  favoriteBusy?: boolean
+  onToggleFavorite: (id: number) => void
+  onClose: () => void
+}
+
+export default function ListingDetailsPanel({
+  loading,
+  details,
+  isFavorited,
+  favoriteBusy = false,
+  onToggleFavorite,
+  onClose,
+}: ListingDetailsPanelProps) {
+  if (!loading && !details) {
+    return null
+  }
+
+  return (
+    <section className="details-panel" aria-live="polite">
+      {loading ? (
+        <div className="mono-caption">LOADING LISTING DETAILS…</div>
+      ) : (
+        details && (
+          <>
+            <div className="details-panel-head">
+              <div>
+                <span className="eyebrow">
+                  {[details.areaName, details.governateName].filter(Boolean).join(' · ') ||
+                    'LISTING DETAILS'}
+                </span>
+                <h2 className="details-title">{details.title}</h2>
+                {details.addressDetails && (
+                  <p className="details-address">{details.addressDetails}</p>
+                )}
+              </div>
+
+              <div className="details-head-actions">
+                <button
+                  type="button"
+                  className={`btn-editorial-ghost btn-sm fav-detail-btn ${
+                    isFavorited ? 'is-favorited' : ''
+                  }`}
+                  disabled={favoriteBusy}
+                  onClick={() => onToggleFavorite(details.id)}
+                >
+                  {isFavorited ? 'Saved in Favorites' : 'Save to Favorites'}
+                </button>
+                <button type="button" className="btn-editorial-ghost btn-sm" onClick={onClose}>
+                  Close ×
+                </button>
+              </div>
+            </div>
+
+            {details.imageUrls.length > 0 && (
+              <div className="details-gallery">
+                {details.imageUrls.map((url, idx) => (
+                  <img
+                    key={url}
+                    src={url}
+                    alt={`${details.title} photo ${idx + 1}`}
+                    className="details-gallery-img"
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="details-specs-grid">
+              <div>
+                <span className="mono-caption">PRICE</span>
+                <strong>{Number(details.price).toLocaleString()} EGP / mo</strong>
+              </div>
+              <div>
+                <span className="mono-caption">TYPE</span>
+                <strong>{formatType(details.type)}</strong>
+              </div>
+              <div>
+                <span className="mono-caption">GENDER POLICY</span>
+                <strong>{formatGender(details.genderRestriction)}</strong>
+              </div>
+              <div>
+                <span className="mono-caption">SPOTS / CAPACITY</span>
+                <strong>
+                  {details.availableSpots} / {details.capacity}
+                </strong>
+              </div>
+              {details.beds !== null && (
+                <div>
+                  <span className="mono-caption">BEDS</span>
+                  <strong>{details.beds}</strong>
+                </div>
+              )}
+              {details.availableFrom && (
+                <div>
+                  <span className="mono-caption">AVAILABLE FROM</span>
+                  <strong>{details.availableFrom}</strong>
+                </div>
+              )}
+              <div>
+                <span className="mono-caption">COORDINATES</span>
+                <strong>
+                  {details.latitude}, {details.longitude}
+                </strong>
+              </div>
+            </div>
+
+            {details.rentalTerms && (
+              <div className="details-terms">
+                <span className="mono-caption">RENTAL TERMS</span>
+                <p>{details.rentalTerms}</p>
+              </div>
+            )}
+          </>
+        )
+      )}
+    </section>
+  )
+}
