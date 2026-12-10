@@ -74,22 +74,16 @@ public class ListingService {
 
         // A pending listing can be approved or declined
         // An approved listing can be declined
+        // A declined listing can be re-approved
         ListingStatus current = listing.getStatus();
         boolean allowed = current == ListingStatus.PENDING
-                || (current == ListingStatus.APPROVED && decision == ListingStatus.DECLINED);
+                || (current == ListingStatus.APPROVED && decision == ListingStatus.DECLINED)
+                || (current == ListingStatus.DECLINED && decision == ListingStatus.APPROVED);
         if (!allowed) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Listing was already reviewed");
         }
 
         listing.setStatus(decision);
         return listingMapper.toResponse(listingRepository.save(listing));
-    }
-
-    @Transactional
-    public void deleteListing(Long id) {
-        if (!listingRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
-        }
-        listingRepository.deleteById(id);
     }
 }

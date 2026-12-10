@@ -321,9 +321,16 @@ export default function AdminListingsPage() {
                 </button>
               </div>
             ) : (
-              <p className="mono-caption" style={{ marginTop: 16 }}>
-                THIS LISTING WAS DECLINED.
-              </p>
+              <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="btn-editorial-primary btn-sm"
+                  disabled={acting || loadingDetails}
+                  onClick={() => void decide('approve')}
+                >
+                  {acting ? 'Working…' : 'Re-approve'}
+                </button>
+              </div>
             )}
           </section>
         )}

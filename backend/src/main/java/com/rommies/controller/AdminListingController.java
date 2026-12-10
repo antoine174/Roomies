@@ -5,7 +5,6 @@ import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.enums.ListingStatus;
 import com.rommies.service.ListingService;
-import org.springframework.http.ResponseEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 
@@ -39,11 +38,5 @@ public class AdminListingController {
     @PutMapping("/{id}/decline")
     public ListingResponse decline(@PathVariable Long id) {
         return listingService.reviewListing(id, ListingStatus.DECLINED);
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        listingService.deleteListing(id);
-        return ResponseEntity.noContent().build();
     }
 }
