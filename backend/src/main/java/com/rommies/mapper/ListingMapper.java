@@ -65,6 +65,15 @@ public class ListingMapper {
                 r.longitude(), r.latitude(), r.governateName(), r.areaName(), urls);
     }
 
+    public AdminListingDto toAdminCard(AdminListingRow r) {
+        return new AdminListingDto(
+                r.id(), r.title(), r.price(), r.capacity(), r.availableSpots(),
+                r.type(), r.genderRestriction(), r.governateName(), r.areaName(),
+                imageUrl(r.coverPublicId(), r.coverFormat()), r.status(), r.countFlags(),
+                r.listerId(), r.listerUsername(), r.listerEmail()
+        );
+    }
+
     private String imageUrl(String publicId, String format) {
         if (publicId == null || cloudName.isBlank()) return null;
         return "https://res.cloudinary.com/" + cloudName + "/image/upload/"

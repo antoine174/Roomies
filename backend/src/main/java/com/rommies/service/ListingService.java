@@ -3,6 +3,7 @@ package com.rommies.service;
 import com.rommies.dto.*;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
+import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
 import jakarta.transaction.Transactional;
@@ -52,5 +53,10 @@ public class ListingService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
         List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
         return listingMapper.toDetails(row, media);
+    }
+
+    public Page<AdminListingDto> getAdminListings(ListingStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        return listingRepository.findAdminListings(status, pageable).map(listingMapper::toAdminCard);
     }
 }
