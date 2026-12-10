@@ -59,4 +59,37 @@ public class ListingService {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
         return listingRepository.findAdminListings(status, pageable).map(listingMapper::toAdminCard);
     }
+
+    public ListingDetailsDto getAdminListingDetails(Long id) {
+        ListingDetailsRow row = listingRepository.findAdminDetailsById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
+        return listingMapper.toDetails(row, media);
+    }
+
+    @Transactional
+    public ListingResponse reviewListing(Long id, ListingStatus decision) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+
+        // A pending listing can be approved or declined
+        // An approved listing can be declined
+        ListingStatus current = listing.getStatus();
+        boolean allowed = current == ListingStatus.PENDING
+                || (current == ListingStatus.APPROVED && decision == ListingStatus.DECLINED);
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Listing was already reviewed");
+        }
+
+        listing.setStatus(decision);
+        return listingMapper.toResponse(listingRepository.save(listing));
+    }
+
+    @Transactional
+    public void deleteListing(Long id) {
+        if (!listingRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
+        }
+        listingRepository.deleteById(id);
+    }
 }

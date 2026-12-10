@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
-import { getAdminListings } from '../api/adminApi'
-import type { AdminListingDto, ListingStatus, PageResponse } from '../types/listing'
+import {
+  approveListing,
+  declineListing,
+  getAdminListingDetails,
+  getAdminListings,
+} from '../api/adminApi'
+import type {
+  AdminListingDto,
+  GenderRestriction,
+  ListingDetailsDto,
+  ListingStatus,
+  ListingType,
+  PageResponse,
+} from '../types/listing'
 
 const PAGE_SIZE = 12
 
@@ -18,12 +30,41 @@ function statusClass(status: ListingStatus): string {
   return 'cat-pill'
 }
 
+function formatType(type: ListingType): string {
+  switch (type) {
+    case 'SHARED_ROOM':
+      return 'Shared Room'
+    case 'PRIVATE_ROOM':
+      return 'Private Room'
+    case 'APARTMENT':
+      return 'Apartment'
+  }
+}
+
+function formatGender(g: GenderRestriction): string {
+  switch (g) {
+    case 'FEMALE':
+      return 'Female Only'
+    case 'MALE':
+      return 'Male Only'
+    case 'ANY':
+      return 'Any Gender'
+  }
+}
+
 export default function AdminListingsPage() {
   const [status, setStatus] = useState<ListingStatus | null>(null)
   const [page, setPage] = useState(0)
+  const [reloadKey, setReloadKey] = useState(0)
   const [pageData, setPageData] = useState<PageResponse<AdminListingDto> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [selected, setSelected] = useState<AdminListingDto | null>(null)
+  const [details, setDetails] = useState<ListingDetailsDto | null>(null)
+  const [loadingDetails, setLoadingDetails] = useState(false)
+  const [acting, setActing] = useState(false)
+  const [actionError, setActionError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -43,7 +84,7 @@ export default function AdminListingsPage() {
     return () => {
       active = false
     }
-  }, [status, page])
+  }, [status, page, reloadKey])
 
   function changeFilter(next: ListingStatus | null) {
     if (next === status) return
@@ -55,6 +96,57 @@ export default function AdminListingsPage() {
   function changePage(next: number) {
     setLoading(true)
     setPage(next)
+  }
+
+  async function openListing(item: AdminListingDto) {
+    setSelected(item)
+    setDetails(null)
+    setActionError('')
+    setLoadingDetails(true)
+    try {
+      setDetails(await getAdminListingDetails(item.id))
+    } catch {
+      setActionError("Can't open this listing.")
+    } finally {
+      setLoadingDetails(false)
+    }
+  }
+
+  function closePanel() {
+    setSelected(null)
+    setDetails(null)
+    setActionError('')
+  }
+
+  async function decide(kind: 'approve' | 'decline') {
+    if (!selected) return
+    if (kind === 'decline') {
+      const message =
+        selected.status === 'APPROVED'
+          ? 'Take down this listing? It will no longer be visible to seekers.'
+          : 'Decline this listing?'
+      if (!window.confirm(message)) return
+    }
+    setActing(true)
+    setActionError('')
+    try {
+      if (kind === 'approve') await approveListing(selected.id)
+      else await declineListing(selected.id)
+      closePanel()
+      setLoading(true)
+      setReloadKey(k => k + 1)
+    } catch (err) {
+      const code = (err as { status?: number }).status
+      setActionError(
+        code === 409
+          ? 'This listing has already been reviewed.'
+          : code === 404
+            ? 'Listing not found.'
+            : 'Action failed. Please try again.'
+      )
+    } finally {
+      setActing(false)
+    }
   }
 
   const listings = pageData?.content ?? []
@@ -100,6 +192,142 @@ export default function AdminListingsPage() {
           </div>
         )}
 
+        {/* Details + moderation panel */}
+        {selected && (
+          <section className="details-panel" aria-live="polite">
+            <div className="details-panel-head">
+              <div>
+                <span className="eyebrow">
+                  #{selected.id} · LISTER ID {selected.listerId}
+                </span>
+                <h2 className="details-title">{selected.title}</h2>
+                {details?.addressDetails && (
+                  <p className="details-address">{details.addressDetails}</p>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span className={statusClass(selected.status)}>{selected.status}</span>
+                <button type="button" className="btn-editorial-ghost btn-sm" onClick={closePanel}>
+                  Close ×
+                </button>
+              </div>
+            </div>
+
+            {actionError && (
+              <div className="editorial-alert is-error" role="alert">
+                {actionError}
+              </div>
+            )}
+
+            {loadingDetails && <div className="mono-caption">LOADING LISTING DETAILS…</div>}
+
+            {details && (
+              <>
+                {details.imageUrls.length > 0 && (
+                  <div className="details-gallery">
+                    {details.imageUrls.map((url, idx) => (
+                      <img
+                        key={url}
+                        src={url}
+                        alt={`${details.title} photo ${idx + 1}`}
+                        className="details-gallery-img"
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <div className="details-specs-grid">
+                  <div>
+                    <span className="mono-caption">PRICE</span>
+                    <strong>{Number(details.price).toLocaleString()} EGP / mo</strong>
+                  </div>
+                  <div>
+                    <span className="mono-caption">TYPE</span>
+                    <strong>{formatType(details.type)}</strong>
+                  </div>
+                  <div>
+                    <span className="mono-caption">GENDER POLICY</span>
+                    <strong>{formatGender(details.genderRestriction)}</strong>
+                  </div>
+                  <div>
+                    <span className="mono-caption">SPOTS / CAPACITY</span>
+                    <strong>
+                      {details.availableSpots} / {details.capacity}
+                    </strong>
+                  </div>
+                  {details.beds !== null && (
+                    <div>
+                      <span className="mono-caption">BEDS</span>
+                      <strong>{details.beds}</strong>
+                    </div>
+                  )}
+                  {details.availableFrom && (
+                    <div>
+                      <span className="mono-caption">AVAILABLE FROM</span>
+                      <strong>{details.availableFrom}</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span className="mono-caption">LOCATION</span>
+                    <strong>
+                      {[details.areaName, details.governateName].filter(Boolean).join(' · ') || '—'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="mono-caption">COORDINATES</span>
+                    <strong>
+                      {details.latitude}, {details.longitude}
+                    </strong>
+                  </div>
+                </div>
+
+                {details.rentalTerms && (
+                  <div className="details-terms">
+                    <span className="mono-caption">RENTAL TERMS</span>
+                    <p>{details.rentalTerms}</p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {selected.status === 'PENDING' ? (
+              <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="btn-editorial-primary btn-sm"
+                  disabled={acting || loadingDetails}
+                  onClick={() => void decide('approve')}
+                >
+                  {acting ? 'Working…' : 'Approve'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-editorial-ghost btn-sm"
+                  disabled={acting || loadingDetails}
+                  onClick={() => void decide('decline')}
+                >
+                  Decline
+                </button>
+              </div>
+            ) : selected.status === 'APPROVED' ? (
+              <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="btn-editorial-ghost btn-sm"
+                  disabled={acting || loadingDetails}
+                  onClick={() => void decide('decline')}
+                >
+                  {acting ? 'Working…' : 'Take down listing'}
+                </button>
+              </div>
+            ) : (
+              <p className="mono-caption" style={{ marginTop: 16 }}>
+                THIS LISTING WAS DECLINED.
+              </p>
+            )}
+          </section>
+        )}
+
         {loading ? (
           <div className="loading-box" aria-live="polite">
             <div className="editorial-spinner" />
@@ -122,7 +350,18 @@ export default function AdminListingsPage() {
 
             <div className="listings-grid">
               {listings.map(item => (
-                <article key={item.id} className="listing-card">
+                <article
+                  key={item.id}
+                  className="listing-card"
+                  onClick={() => void openListing(item)}
+                  tabIndex={0}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      void openListing(item)
+                    }
+                  }}
+                >
                   <div className="listing-card-body">
                     <div className="listing-loc-line">
                       <span className="eyebrow">

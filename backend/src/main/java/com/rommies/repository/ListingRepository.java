@@ -60,4 +60,17 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     """,
             countQuery = "select count(l) from Listing l where (:status is null or l.status = :status)")
     Page<AdminListingRow> findAdminListings(@Param("status") ListingStatus status, Pageable pageable);
+
+
+    @Query("""
+    select new com.rommies.dto.ListingDetailsRow(
+        l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
+        l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
+        g.name, a.name)
+    from Listing l
+    left join Area a on a.id = l.areaId
+    left join Governate g on g.id = a.governateId
+    where l.listId = :id
+    """)
+    Optional<ListingDetailsRow> findAdminDetailsById(@Param("id") Long id);
 }

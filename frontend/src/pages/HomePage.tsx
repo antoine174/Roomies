@@ -181,7 +181,7 @@ export default function HomePage() {
                         style={{ marginLeft: 'auto', color: item.available ? 'var(--sage)' : 'var(--accent)' }}
                       >
                         {item.available
-                          ? `${item.availableSpots} / ${item.capacity} spots`
+                          ? `${item.availableSpots} / ${item.capacity} available`
                           : 'Full'}
                       </span>
                     </div>
@@ -300,7 +300,7 @@ export default function HomePage() {
                       <strong>{formatGender(details.genderRestriction)}</strong>
                     </div>
                     <div>
-                      <span className="mono-caption">SPOTS / CAPACITY</span>
+                      <span className="mono-caption">AVAILABLE / CAPACITY</span>
                       <strong>
                         {details.availableSpots} / {details.capacity}
                       </strong>
