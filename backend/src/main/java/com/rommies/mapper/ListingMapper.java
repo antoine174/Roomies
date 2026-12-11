@@ -92,6 +92,8 @@ public class ListingMapper {
                 r.getCoverPublicId(),
                 imageUrl(r.getCoverPublicId(), r.getCoverFormat()),
                 roundedDist
+        );
+    }
     public AdminListingDto toAdminCard(AdminListingRow r) {
         return new AdminListingDto(
                 r.id(), r.title(), r.price(), r.capacity(), r.availableSpots(),
