@@ -68,9 +68,15 @@ export default function AdminListingsPage() {
 
   useEffect(() => {
     let active = true
+    let clamped = false
     getAdminListings(status, page, PAGE_SIZE)
       .then(data => {
         if (!active) return
+        if (data.content.length === 0 && page > 0) {
+          clamped = true
+          setPage(Math.max(0, data.totalPages - 1))
+          return
+        }
         setPageData(data)
         setError('')
       })
@@ -79,7 +85,7 @@ export default function AdminListingsPage() {
         setError(err instanceof Error ? err.message : 'Failed to load listings')
       })
       .finally(() => {
-        if (active) setLoading(false)
+          if (active && !clamped) setLoading(false)
       })
     return () => {
       active = false
