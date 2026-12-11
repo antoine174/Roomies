@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
 import HomePage from './pages/HomePage'
+import ExploreMapPage from './pages/ExploreMapPage'
 import FavoritesPage from './pages/FavoritesPage'
 import UploadListingPage from './pages/UploadListingPage'
 import ProfilePage from './pages/ProfilePage'
@@ -34,6 +35,10 @@ export default function App() {
             }
           />
           <Route
+            path="/map"
+            element={
+              <ProtectedRoute>
+                <ExploreMapPage />
             path="/favorites"
             element={
               <ProtectedRoute>

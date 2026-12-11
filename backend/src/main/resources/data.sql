@@ -195,6 +195,8 @@ END
 ON CONFLICT (category_id, habit_id) DO NOTHING;
 
 -- changeset team:4
+CREATE INDEX IF NOT EXISTS idx_listing_status_lat_lng
+    ON listing (status, latitude, longitude);
 CREATE TABLE IF NOT EXISTS user_favorites (
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     list_id BIGINT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
