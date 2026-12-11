@@ -12,7 +12,7 @@ const PAGE_SIZE = 12
 
 export default function HomePage() {
   const { user } = useAuth()
-  const canUpload = user?.role !== 'SEEKER'
+  const canUpload = user?.role === 'LISTER'
   const [page, setPage] = useState(0)
   const [pageData, setPageData] = useState<PageResponse<ListingCardDto> | null>(null)
   const [loading, setLoading] = useState(true)

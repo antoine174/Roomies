@@ -7,12 +7,21 @@ import HomePage from './pages/HomePage'
 import FavoritesPage from './pages/FavoritesPage'
 import UploadListingPage from './pages/UploadListingPage'
 import ProfilePage from './pages/ProfilePage'
+import AdminListingsPage from './pages/AdminListingsPage'
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route
+            path="/admin/listings"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminListingsPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
 
@@ -35,7 +44,7 @@ export default function App() {
           <Route
             path="/upload"
             element={
-              <ProtectedRoute disallowedRoles={['SEEKER']}>
+              <ProtectedRoute allowedRoles={['LISTER']}>
                 <UploadListingPage />
               </ProtectedRoute>
             }
