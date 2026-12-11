@@ -34,18 +34,22 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/map"
-            element={
-              <ProtectedRoute>
-                <ExploreMapPage />
-            path="/favorites"
-            element={
-              <ProtectedRoute>
-                <FavoritesPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/map"
+              element={
+                <ProtectedRoute>
+                  <ExploreMapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/favorites"
+              element={
+                <ProtectedRoute>
+                  <FavoritesPage />
+                </ProtectedRoute>
+              }
+            />
           <Route
             path="/upload"
             element={

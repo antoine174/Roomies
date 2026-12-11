@@ -4,13 +4,11 @@ import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsRow;
 import com.rommies.dto.MapListingRow;
 import com.rommies.dto.AdminListingRow;
-import com.rommies.dto.ListingDetailsRow;
 import com.rommies.enums.ListingStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import com.rommies.entity.Listing;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -156,7 +154,6 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
             @Param("genderRestriction") String genderRestriction,
             @Param("areaId") Long areaId
     );
-}
 
     @Query(value = """
     select new com.rommies.dto.AdminListingRow(

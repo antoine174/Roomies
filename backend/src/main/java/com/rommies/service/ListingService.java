@@ -115,7 +115,7 @@ public class ListingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordinates out of range");
         }
     }
-}
+
     public Page<AdminListingDto> getAdminListings(ListingStatus status, int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
         return listingRepository.findAdminListings(status, pageable).map(listingMapper::toAdminCard);
