@@ -4,6 +4,7 @@ import com.rommies.dto.*;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.enums.GenderRestriction;
+import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
 import com.rommies.repository.ListingRepository;
@@ -113,5 +114,37 @@ public class ListingService {
         if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordinates out of range");
         }
+    }
+}
+    public Page<AdminListingDto> getAdminListings(ListingStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        return listingRepository.findAdminListings(status, pageable).map(listingMapper::toAdminCard);
+    }
+
+    public ListingDetailsDto getAdminListingDetails(Long id) {
+        ListingDetailsRow row = listingRepository.findAdminDetailsById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
+        return listingMapper.toDetails(row, media);
+    }
+
+    @Transactional
+    public ListingResponse reviewListing(Long id, ListingStatus decision) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+
+        // A pending listing can be approved or declined
+        // An approved listing can be declined
+        // A declined listing can be re-approved
+        ListingStatus current = listing.getStatus();
+        boolean allowed = current == ListingStatus.PENDING
+                || (current == ListingStatus.APPROVED && decision == ListingStatus.DECLINED)
+                || (current == ListingStatus.DECLINED && decision == ListingStatus.APPROVED);
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Listing was already reviewed");
+        }
+
+        listing.setStatus(decision);
+        return listingMapper.toResponse(listingRepository.save(listing));
     }
 }

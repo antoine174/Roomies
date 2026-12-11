@@ -133,3 +133,13 @@ export interface ListingMapFilters {
   genderRestriction?: GenderRestriction
   areaId?: number
 }
+/** Mirrors backend com.rommies.dto.AdminListingDto */
+export interface AdminListingDto {
+  id: number
+  title: string
+  price: number
+  status: ListingStatus
+  listerId: number
+  governateName: string | null
+  areaName: string | null
+}
