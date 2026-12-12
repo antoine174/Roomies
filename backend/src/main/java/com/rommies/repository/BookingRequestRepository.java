@@ -1,7 +1,9 @@
 package com.rommies.repository;
 
 import com.rommies.entity.BookingRequest;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -26,4 +28,8 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
             order by r.requestedAt desc
             """)
     List<BookingRequest> findByListerId(@Param("listerId") Long listerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from BookingRequest r where r.requestId = :id")
+    Optional<BookingRequest> findByIdForUpdate(@Param("id") Long id);
 }

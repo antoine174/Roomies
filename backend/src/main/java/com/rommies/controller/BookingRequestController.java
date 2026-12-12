@@ -45,30 +45,4 @@ public class BookingRequestController {
             @PathVariable Long listId) {
         return bookingRequestService.getMyRequestStatusForListing(auth, listId);
     }
-
-    @GetMapping("/listing/{listId}")
-    public ResponseEntity<?> getRequestsForListing(
-            @AuthenticationPrincipal AuthenticationDto auth,
-            @PathVariable Long listId) {
-        return bookingRequestService.getRequestsForListing(auth, listId);
-    }
-
-    @GetMapping("/lister")
-    public ResponseEntity<?> getRequestsForLister(@AuthenticationPrincipal AuthenticationDto auth) {
-        return bookingRequestService.getRequestsForLister(auth);
-    }
-
-    @PatchMapping("/{requestId}/accept")
-    public ResponseEntity<?> acceptRequest(
-            @AuthenticationPrincipal AuthenticationDto auth,
-            @PathVariable Long requestId) {
-        return bookingRequestService.acceptRequest(auth, requestId);
-    }
-
-    @PatchMapping("/{requestId}/reject")
-    public ResponseEntity<?> rejectRequest(
-            @AuthenticationPrincipal AuthenticationDto auth,
-            @PathVariable Long requestId) {
-        return bookingRequestService.rejectRequest(auth, requestId);
-    }
 }
