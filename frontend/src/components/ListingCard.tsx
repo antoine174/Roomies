@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ListingCardDto } from '../types/listing'
 import { formatGender, formatType } from '../utils/listingFormat'
 
@@ -7,6 +8,7 @@ interface ListingCardProps {
   favoriteBusy?: boolean
   onSelect: (id: number) => void
   onToggleFavorite: (id: number) => void
+  footer?: ReactNode
 }
 
 export default function ListingCard({
@@ -15,6 +17,7 @@ export default function ListingCard({
   favoriteBusy = false,
   onSelect,
   onToggleFavorite,
+  footer,
 }: ListingCardProps) {
   const favoriteLabel = isFavorited ? 'Remove from favorites' : 'Save to favorites'
 
@@ -94,6 +97,8 @@ export default function ListingCard({
           </div>
           <span className="role-stamp">{formatGender(item.genderRestriction)}</span>
         </div>
+
+        {footer}
       </div>
     </article>
   )

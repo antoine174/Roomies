@@ -1,3 +1,4 @@
+import type { ReactNode, RefObject } from 'react'
 import type { ListingDetailsDto } from '../types/listing'
 import { formatGender, formatType } from '../utils/listingFormat'
 
@@ -8,6 +9,8 @@ interface ListingDetailsPanelProps {
   favoriteBusy?: boolean
   onToggleFavorite: (id: number) => void
   onClose: () => void
+  panelRef?: RefObject<HTMLElement | null>
+  children?: ReactNode
 }
 
 export default function ListingDetailsPanel({
@@ -17,13 +20,15 @@ export default function ListingDetailsPanel({
   favoriteBusy = false,
   onToggleFavorite,
   onClose,
+  panelRef,
+  children,
 }: ListingDetailsPanelProps) {
   if (!loading && !details) {
     return null
   }
 
   return (
-    <section className="details-panel" aria-live="polite">
+    <section ref={panelRef} className="details-panel" aria-live="polite">
       {loading ? (
         <div className="mono-caption">LOADING LISTING DETAILS…</div>
       ) : (
@@ -116,6 +121,8 @@ export default function ListingDetailsPanel({
                 <p>{details.rentalTerms}</p>
               </div>
             )}
+
+            {children}
           </>
         )
       )}

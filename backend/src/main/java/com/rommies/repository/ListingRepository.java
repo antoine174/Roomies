@@ -1,20 +1,16 @@
 package com.rommies.repository;
 
+import com.rommies.dto.AdminListingRow;
 import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsRow;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.JpaRepository;
-import com.rommies.entity.Listing;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
-import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.MapListingRow;
-import com.rommies.dto.AdminListingRow;
-import com.rommies.enums.ListingStatus;
-import org.springframework.data.jpa.repository.JpaRepository;
 import com.rommies.entity.Listing;
+import com.rommies.enums.ListingStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -56,7 +52,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Listing l where l.listId = :id")
     Optional<Listing> findByIdForUpdate(@Param("id") Long id);
-}
+
     @Query(value = """
     SELECT * FROM (
         SELECT
