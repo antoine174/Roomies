@@ -1,16 +1,17 @@
 import { apiRequest } from './client'
-import type { UserProfile } from '../types/user'
+import type { SignupRole, UserProfile } from '../types/user'
 import type { Habit } from '../types/habit'
 
 /**
  * Talks to backend UserController (/users)
  */
 
-/** POST /users/signup — 200 OK | 409 Conflict */
-export function signupWithToken(idToken: string): Promise<UserProfile> {
+/** POST /users/signup — 200 OK | 400 Bad Request | 409 Conflict */
+export function signupWithToken(idToken: string, role: SignupRole): Promise<UserProfile> {
   return apiRequest<UserProfile>('/users/signup', {
     method: 'POST',
     token: idToken,
+    body: { role },
   })
 }
 

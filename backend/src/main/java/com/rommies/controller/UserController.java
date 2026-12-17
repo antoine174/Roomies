@@ -1,6 +1,7 @@
 package com.rommies.controller;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.SignupRequestDto;
 import com.rommies.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,8 +25,10 @@ public class UserController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(@AuthenticationPrincipal AuthenticationDto authenticationDto) {
-        return userService.signup(authenticationDto);
+    public ResponseEntity<?> signup(
+            @AuthenticationPrincipal AuthenticationDto authenticationDto,
+            @RequestBody(required = false) SignupRequestDto signupRequest) {
+        return userService.signup(authenticationDto, signupRequest);
     }
 
     @GetMapping("/habits")

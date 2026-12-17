@@ -4,14 +4,33 @@ import { signInWithPopup, signOut } from 'firebase/auth'
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase'
 import { loginWithToken, signupWithToken } from '../api/userApi'
 import { useAuth } from '../context/AuthContext'
+import type { SignupRole } from '../types/user'
 
 interface AuthShellProps {
   mode: 'login' | 'signup'
 }
 
+const ROLE_OPTIONS: ReadonlyArray<{
+  value: SignupRole
+  title: string
+  description: string
+}> = [
+  {
+    value: 'SEEKER',
+    title: 'Seeker',
+    description: 'Browse verified rooms & match roommate habits.',
+  },
+  {
+    value: 'LISTER',
+    title: 'Lister',
+    description: 'Publish rooms or apartments and manage listings.',
+  },
+]
+
 export default function AuthShell({ mode }: AuthShellProps) {
   const { setUser } = useAuth()
   const navigate = useNavigate()
+  const [selectedRole, setSelectedRole] = useState<SignupRole>('SEEKER')
   const [error, setError] = useState('')
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
@@ -31,7 +50,9 @@ export default function AuthShell({ mode }: AuthShellProps) {
     try {
       const result = await signInWithPopup(auth, googleProvider)
       const idToken = await result.user.getIdToken()
-      const user = isLogin ? await loginWithToken(idToken) : await signupWithToken(idToken)
+      const user = isLogin
+        ? await loginWithToken(idToken)
+        : await signupWithToken(idToken, selectedRole)
       setUser(user)
       navigate('/', { replace: true })
     } catch (err: unknown) {
@@ -132,9 +153,37 @@ export default function AuthShell({ mode }: AuthShellProps) {
               <p className="studio-sub">
                 {isLogin
                   ? 'Continue with your Google account to access listings and your profile.'
-                  : 'Sign up using your Google account to get started.'}
+                  : 'Choose your role and sign up using your Google account.'}
               </p>
             </div>
+
+            {!isLogin && (
+              <div className="role-picker" role="radiogroup" aria-label="Account role">
+                <span className="role-picker-label">I AM SIGNING UP AS A</span>
+                <div className="role-picker-grid">
+                  {ROLE_OPTIONS.map(option => {
+                    const active = selectedRole === option.value
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`role-option ${active ? 'is-active' : ''}`}
+                        onClick={() => setSelectedRole(option.value)}
+                        disabled={loading}
+                      >
+                        <span className="role-option-header">
+                          <span className="role-option-title">{option.title}</span>
+                          <span className="role-option-badge">{option.value}</span>
+                        </span>
+                        <span className="role-option-desc">{option.description}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {error && (
               <div className="editorial-alert is-error" role="alert">

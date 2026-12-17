@@ -1,5 +1,6 @@
 package com.rommies.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.rommies.enums.Role;
 
@@ -10,7 +11,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "users")
@@ -52,6 +55,15 @@ public class User {
     )
     @JsonIgnoreProperties("users")
     private List<Habits> habits = new ArrayList<>();
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "user_favorites",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "list_id")
+    )
+    @JsonIgnore
+    private Set<Listing> favoriteListings = new LinkedHashSet<>();
 
     public User(Long id, String firebaseUid, String username, String email, Role role, String profilePic, String phoneNumber) {
         this.id = id;
