@@ -35,6 +35,10 @@ public class SecurityConfig {
           .sessionManagement(session ->
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
           )
+          .authorizeHttpRequests(auth -> auth
+            .requestMatchers("/api/public/**", "/error", "/habits/**", "/listings/**", "/users/**", "/bookings/**").permitAll()
+            .anyRequest().authenticated()
+          )
               .authorizeHttpRequests(auth -> auth
                   .requestMatchers("/api/public/**", "/error", "/habits/**", "/users/**").permitAll()
                   .requestMatchers(HttpMethod.GET, "/listings/**").permitAll()
