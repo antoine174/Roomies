@@ -36,6 +36,7 @@ public class SecurityConfig {
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
           )
               .authorizeHttpRequests(auth -> auth
+                  .requestMatchers(HttpMethod.POST, "/api/reports").authenticated()
                   .requestMatchers("/api/public/**", "/error", "/habits/**", "/users/**").permitAll()
                   .requestMatchers(HttpMethod.GET, "/listings/**").permitAll()
                   .requestMatchers("/admin/**").hasAuthority("ADMIN")

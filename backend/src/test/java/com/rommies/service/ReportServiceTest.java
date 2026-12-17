@@ -13,6 +13,7 @@ import com.rommies.enums.ReportTargetType;
 import com.rommies.repository.CommentRepository;
 import com.rommies.repository.ListingRepository;
 import com.rommies.repository.ReportRepository;
+import com.rommies.repository.ReportRateLimitRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ class ReportServiceTest {
     private UserRepository userRepository;
     private ListingRepository listingRepository;
     private CommentRepository commentRepository;
+    private ReportRateLimitRepository reportRateLimitRepository;
     private ReportService reportService;
     private final AuthenticationDto auth = new AuthenticationDto("reporter@example.com", "reporter-uid");
     private final User reporter = new User(1L, "reporter-uid", "reporter", "reporter@example.com", null, null, null);
@@ -47,9 +49,12 @@ class ReportServiceTest {
         userRepository = mock(UserRepository.class);
         listingRepository = mock(ListingRepository.class);
         commentRepository = mock(CommentRepository.class);
-        reportService = new ReportService(reportRepository, userRepository, listingRepository, commentRepository);
+        reportRateLimitRepository = mock(ReportRateLimitRepository.class);
+        reportService = new ReportService(
+                reportRepository, userRepository, listingRepository, commentRepository, reportRateLimitRepository);
 
         when(userRepository.findByFirebaseUid("reporter-uid")).thenReturn(Optional.of(reporter));
+        when(reportRateLimitRepository.tryConsume(1L)).thenReturn(true);
         when(reportRepository.existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
                 any(), any(), any(), any())).thenReturn(false);
     }
@@ -139,6 +144,24 @@ class ReportServiceTest {
                 )));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(reportRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void submitReportReturnsTooManyRequestsWhenRateLimitIsExceeded() {
+        Listing listing = new Listing();
+        listing.setListUserId(2L);
+        when(listingRepository.findById(8L)).thenReturn(Optional.of(listing));
+        when(reportRateLimitRepository.tryConsume(1L)).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () ->
+                reportService.submitReport(auth, new CreateReportRequestDto(
+                        ReportTargetType.LISTING, 8L, ReportReasonCategory.SPAM, null
+                )));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.getStatusCode());
+        verify(reportRepository, never()).existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
+                any(), any(), any(), any());
         verify(reportRepository, never()).saveAndFlush(any());
     }
 

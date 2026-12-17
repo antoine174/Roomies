@@ -13,6 +13,7 @@ import com.rommies.enums.ReportTargetType;
 import com.rommies.repository.CommentRepository;
 import com.rommies.repository.ListingRepository;
 import com.rommies.repository.ReportRepository;
+import com.rommies.repository.ReportRateLimitRepository;
 import com.rommies.repository.UserRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,17 +32,20 @@ public class ReportService {
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
     private final CommentRepository commentRepository;
+    private final ReportRateLimitRepository reportRateLimitRepository;
 
     public ReportService(
             ReportRepository reportRepository,
             UserRepository userRepository,
             ListingRepository listingRepository,
-            CommentRepository commentRepository
+            CommentRepository commentRepository,
+            ReportRateLimitRepository reportRateLimitRepository
     ) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
         this.commentRepository = commentRepository;
+        this.reportRateLimitRepository = reportRateLimitRepository;
     }
 
     @Transactional
@@ -57,6 +61,10 @@ public class ReportService {
         Long targetOwnerId = resolveTargetOwnerId(request.targetType(), request.targetId());
         if (reporter.getId().equals(targetOwnerId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot report your own content");
+        }
+
+        if (!reportRateLimitRepository.tryConsume(reporter.getId())) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Report submission limit reached");
         }
 
         if (reportRepository.existsByReporterIdAndTargetTypeAndTargetIdAndStatus(

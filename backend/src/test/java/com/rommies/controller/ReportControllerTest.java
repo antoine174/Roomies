@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -80,5 +81,22 @@ class ReportControllerTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void submitReportRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/reports")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "targetType": "LISTING",
+                                  "targetId": 8,
+                                  "reasonCategory": "SPAM"
+                                }
+                                """))
+                .andExpect(status().is4xxClientError());
+
+        verifyNoInteractions(reportService);
     }
 }

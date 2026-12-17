@@ -8,5 +8,6 @@
     <include file="data.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/reports.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/comments.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/report-rate-limits.sql" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>
