@@ -26,5 +26,6 @@ if (isFirebaseConfigured) {
   }
 }
 
+
 export const auth: Auth | null = authInstance
 export const googleProvider = new GoogleAuthProvider()
