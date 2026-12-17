@@ -8,6 +8,7 @@ import ExploreMapPage from './pages/ExploreMapPage'
 import FavoritesPage from './pages/FavoritesPage'
 import UploadListingPage from './pages/UploadListingPage'
 import ProfilePage from './pages/ProfilePage'
+import BookingsPage from './pages/BookingsPage'
 import AdminListingsPage from './pages/AdminListingsPage'
 
 export default function App() {
@@ -55,6 +56,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['LISTER']}>
                 <UploadListingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute>
+                <BookingsPage />
               </ProtectedRoute>
             }
           />
