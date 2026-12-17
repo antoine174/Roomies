@@ -1,7 +1,9 @@
 package com.rommies.controller;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.SignupRequestDto;
 import com.rommies.entity.User;
+import com.rommies.enums.Role;
 import com.rommies.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,22 +43,34 @@ class UserControllerTest {
     }
 
     @Test
-    void signupDelegatesToService() {
+    void signupDelegatesToServiceWithRequest() {
+        AuthenticationDto dto = new AuthenticationDto("new@example.com", "uid_new");
+        SignupRequestDto req = new SignupRequestDto(Role.LISTER);
+        ResponseEntity<?> expected = ResponseEntity.ok(new User());
+        doReturn(expected).when(service).signup(dto, req);
+
+        assertSame(expected, controller.signup(dto, req));
+        verify(service).signup(dto, req);
+    }
+
+    @Test
+    void signupDelegatesToServiceWhenBodyOmitted() {
         AuthenticationDto dto = new AuthenticationDto("new@example.com", "uid_new");
         ResponseEntity<?> expected = ResponseEntity.ok(new User());
-        doReturn(expected).when(service).signup(dto);
+        doReturn(expected).when(service).signup(dto, null);
 
-        assertSame(expected, controller.signup(dto));
-        verify(service).signup(dto);
+        assertSame(expected, controller.signup(dto, null));
+        verify(service).signup(dto, null);
     }
 
     @Test
     void signupPassesNullPrincipalToServiceWhenNotAuthenticated() {
-        ResponseEntity<?> expected = ResponseEntity.status(409).build();
-        doReturn(expected).when(service).signup(null);
+        SignupRequestDto req = new SignupRequestDto(Role.SEEKER);
+        ResponseEntity<?> expected = ResponseEntity.status(401).build();
+        doReturn(expected).when(service).signup(null, req);
 
-        assertSame(expected, controller.signup(null));
-        verify(service).signup(null);
+        assertSame(expected, controller.signup(null, req));
+        verify(service).signup(null, req);
     }
 
     @Test

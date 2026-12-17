@@ -3,21 +3,26 @@ package com.rommies.service;
 import com.rommies.dto.*;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
+import com.rommies.enums.GenderRestriction;
+import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
+import com.rommies.repository.ListingRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import com.rommies.repository.ListingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
 public class ListingService {
+    private static final double KM_PER_DEGREE_LAT = 111.045;
+
     private final ListingRepository listingRepository;
     private final ListingMediaRepository listingMediaRepository;
     private final ListingMapper listingMapper;
@@ -52,5 +57,94 @@ public class ListingService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
         List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
         return listingMapper.toDetails(row, media);
+    }
+
+    public List<MapListingDto> getNearbyListings(
+            double lat,
+            double lng,
+            double radiusKm,
+            BigDecimal maxPrice,
+            Integer minBeds,
+            GenderRestriction genderRestriction,
+            Long areaId
+    ) {
+        validateLatLng(lat, lng);
+        double clampedRadius = Math.min(Math.max(radiusKm, 0.5), 100.0);
+
+        // Rectangular bounding-box pre-filter so PostgreSQL uses idx_listing_status_lat_lng before Haversine
+        double latDelta = clampedRadius / KM_PER_DEGREE_LAT;
+        double lngDelta = clampedRadius / (KM_PER_DEGREE_LAT * Math.max(0.1, Math.cos(Math.toRadians(lat))));
+        double minLat = Math.max(-90.0, lat - latDelta);
+        double maxLat = Math.min(90.0, lat + latDelta);
+        double minLng = Math.max(-180.0, lng - lngDelta);
+        double maxLng = Math.min(180.0, lng + lngDelta);
+
+        String gender = genderRestriction != null ? genderRestriction.name() : null;
+        return listingRepository
+                .findNearbyListings(lat, lng, minLat, maxLat, minLng, maxLng, clampedRadius, maxPrice, minBeds, gender, areaId)
+                .stream()
+                .map(listingMapper::toMapDto)
+                .toList();
+    }
+
+    public List<MapListingDto> getListingsInBounds(
+            double minLat,
+            double maxLat,
+            double minLng,
+            double maxLng,
+            BigDecimal maxPrice,
+            Integer minBeds,
+            GenderRestriction genderRestriction,
+            Long areaId
+    ) {
+        validateLatLng(minLat, minLng);
+        validateLatLng(maxLat, maxLng);
+        if (minLat > maxLat || minLng > maxLng) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid map bounds");
+        }
+        String gender = genderRestriction != null ? genderRestriction.name() : null;
+        return listingRepository
+                .findListingsInBounds(minLat, maxLat, minLng, maxLng, maxPrice, minBeds, gender, areaId)
+                .stream()
+                .map(listingMapper::toMapDto)
+                .toList();
+    }
+
+    private void validateLatLng(double lat, double lng) {
+        if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordinates out of range");
+        }
+    }
+
+    public Page<AdminListingDto> getAdminListings(ListingStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        return listingRepository.findAdminListings(status, pageable).map(listingMapper::toAdminCard);
+    }
+
+    public ListingDetailsDto getAdminListingDetails(Long id) {
+        ListingDetailsRow row = listingRepository.findAdminDetailsById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
+        return listingMapper.toDetails(row, media);
+    }
+
+    @Transactional
+    public ListingResponse reviewListing(Long id, ListingStatus decision) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+
+        // A pending listing can be approved or declined
+        // An approved listing can be declined
+        // A declined listing can be re-approved
+        ListingStatus current = listing.getStatus();
+        boolean allowed = current == ListingStatus.PENDING
+                || (current == ListingStatus.APPROVED && decision == ListingStatus.DECLINED)
+                || (current == ListingStatus.DECLINED && decision == ListingStatus.APPROVED);
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Listing was already reviewed");
+        }
+
+        listing.setStatus(decision);
+        return listingMapper.toResponse(listingRepository.save(listing));
     }
 }

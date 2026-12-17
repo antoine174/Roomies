@@ -3,7 +3,9 @@ package com.rommies.mapper;
 import com.rommies.dto.*;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
+import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
+import com.rommies.enums.ListingType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -63,6 +65,42 @@ public class ListingMapper {
                 r.availableSpots(), r.availableSpots() > 0, r.availableFrom(),
                 r.type(), r.genderRestriction(), r.rentalTerms(), r.addressDetails(),
                 r.longitude(), r.latitude(), r.governateName(), r.areaName(), urls);
+    }
+
+    public MapListingDto toMapDto(MapListingRow r) {
+        int spots = r.getAvailableSpots() != null ? r.getAvailableSpots() : 0;
+        Double roundedDist = r.getDistanceKm() != null
+                ? Math.round(r.getDistanceKm() * 100.0) / 100.0
+                : null;
+        return new MapListingDto(
+                r.getId(),
+                r.getTitle(),
+                r.getLatitude(),
+                r.getLongitude(),
+                r.getAddressDetails(),
+                r.getPrice(),
+                r.getCapacity(),
+                r.getBeds(),
+                spots,
+                spots > 0,
+                r.getAvailableFrom(),
+                r.getType() != null ? ListingType.valueOf(r.getType()) : null,
+                r.getGenderRestriction() != null ? GenderRestriction.valueOf(r.getGenderRestriction()) : null,
+                r.getAreaId(),
+                r.getAreaName(),
+                r.getGovernateName(),
+                r.getCoverPublicId(),
+                imageUrl(r.getCoverPublicId(), r.getCoverFormat()),
+                roundedDist
+        );
+    }
+    public AdminListingDto toAdminCard(AdminListingRow r) {
+        return new AdminListingDto(
+                r.id(), r.title(), r.price(), r.capacity(), r.availableSpots(),
+                r.type(), r.genderRestriction(), r.governateName(), r.areaName(),
+                imageUrl(r.coverPublicId(), r.coverFormat()), r.status(), r.countFlags(),
+                r.listerId(), r.listerUsername(), r.listerEmail()
+        );
     }
 
     private String imageUrl(String publicId, String format) {

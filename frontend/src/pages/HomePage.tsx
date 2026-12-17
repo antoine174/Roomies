@@ -2,39 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import BookingPanel, { type BookingTargetListing } from '../components/BookingPanel'
+import ListingCard from '../components/ListingCard'
+import ListingDetailsPanel from '../components/ListingDetailsPanel'
 import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
-import type {
-  GenderRestriction,
-  ListingCardDto,
-  ListingDetailsDto,
-  ListingType,
-  PageResponse,
-} from '../types/listing'
+import { deleteFavorite, getFavoriteIds, saveFavorite } from '../api/favoriteApi'
+import type { ListingCardDto, ListingDetailsDto, PageResponse } from '../types/listing'
 
 const PAGE_SIZE = 12
-
-function formatType(type: ListingType): string {
-  switch (type) {
-    case 'SHARED_ROOM':
-      return 'Shared Room'
-    case 'PRIVATE_ROOM':
-      return 'Private Room'
-    case 'APARTMENT':
-      return 'Apartment'
-  }
-}
-
-function formatGender(g: GenderRestriction): string {
-  switch (g) {
-    case 'FEMALE':
-      return 'Female Only'
-    case 'MALE':
-      return 'Male Only'
-    case 'ANY':
-      return 'Any Gender'
-  }
-}
 
 export default function HomePage() {
   const { user } = useAuth()
@@ -42,10 +17,14 @@ export default function HomePage() {
   const requestedListingParam = searchParams.get('listing')
   const detailsPanelRef = useRef<HTMLElement | null>(null)
   const canUpload = user?.role !== 'SEEKER'
+  const canUpload = user?.role === 'LISTER'
   const [page, setPage] = useState(0)
   const [pageData, setPageData] = useState<PageResponse<ListingCardDto> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(() => new Set())
+  const [busyFavoriteId, setBusyFavoriteId] = useState<number | null>(null)
 
   const [details, setDetails] = useState<ListingDetailsDto | null>(null)
   const [loadingDetails, setLoadingDetails] = useState(false)
@@ -108,6 +87,20 @@ export default function HomePage() {
       active = false
     }
   }, [page])
+
+  useEffect(() => {
+    let active = true
+    getFavoriteIds()
+      .then(ids => {
+        if (active) setFavoriteIds(new Set(ids))
+      })
+      .catch(() => {
+        /* best-effort favorite state */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   function changePage(nextPage: number) {
     setLoading(true)
@@ -176,6 +169,32 @@ export default function HomePage() {
     })
   }
 
+  async function toggleFavorite(id: number) {
+    setBusyFavoriteId(id)
+    setError('')
+    const wasFavorited = favoriteIds.has(id)
+    try {
+      if (wasFavorited) {
+        await deleteFavorite(id)
+      } else {
+        await saveFavorite(id)
+      }
+      setFavoriteIds(prev => {
+        const next = new Set(prev)
+        if (wasFavorited) {
+          next.delete(id)
+        } else {
+          next.add(id)
+        }
+        return next
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update favorites')
+    } finally {
+      setBusyFavoriteId(null)
+    }
+  }
+
   const listings = pageData?.content ?? []
   const totalPages = pageData?.totalPages ?? 1
   const totalElements = pageData?.totalElements ?? listings.length
@@ -242,7 +261,7 @@ export default function HomePage() {
 
             <div className="listings-grid">
               {listings.map(item => (
-                <article
+                <ListingCard
                   key={item.id}
                   className="listing-card"
                   onClick={() => void openDetails(item.id)}
@@ -328,6 +347,12 @@ export default function HomePage() {
                     </div>
                   </div>
                 </article>
+                  item={item}
+                  isFavorited={favoriteIds.has(item.id)}
+                  favoriteBusy={busyFavoriteId === item.id}
+                  onSelect={id => void openDetails(id)}
+                  onToggleFavorite={id => void toggleFavorite(id)}
+                />
               ))}
             </div>
 
@@ -475,6 +500,14 @@ export default function HomePage() {
             </div>
           </div>
         )}
+        <ListingDetailsPanel
+          loading={loadingDetails}
+          details={details}
+          isFavorited={details !== null && favoriteIds.has(details.id)}
+          favoriteBusy={details !== null && busyFavoriteId === details.id}
+          onToggleFavorite={id => void toggleFavorite(id)}
+          onClose={() => setDetails(null)}
+        />
       </main>
     </div>
   )

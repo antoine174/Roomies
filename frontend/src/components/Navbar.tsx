@@ -39,6 +39,20 @@ export default function Navbar() {
             My Bookings
           </NavLink>
           {user?.role !== 'SEEKER' && (
+          to="/map"
+            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+          >
+            Map View
+          </NavLink>
+
+
+          <NavLink
+            to="/favorites"
+            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+          >
+            Favorites
+          </NavLink>
+          {user?.role === 'LISTER' && (
             <NavLink
               to="/upload"
               className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
@@ -46,6 +60,14 @@ export default function Navbar() {
               Upload Listing
             </NavLink>
           )}
+        {user?.role === 'ADMIN' && (
+          <NavLink
+            to="/admin/listings"
+            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+          >
+            Admin
+          </NavLink>
+        )}
           <NavLink
             to="/profile"
             className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}

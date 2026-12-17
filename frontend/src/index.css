@@ -454,6 +454,94 @@ textarea {
   color: var(--text-secondary);
 }
 
+.role-picker {
+  margin-bottom: 20px;
+}
+
+.role-picker-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.role-picker-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.role-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.role-option:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.role-option.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.role-option:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.role-option-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.role-option-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.role-option-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.role-option.is-active .role-option-badge {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.role-option-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
 .btn-oauth {
   width: 100%;
   display: flex;
@@ -665,6 +753,57 @@ textarea {
   gap: 8px;
 }
 
+.listing-visual-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fav-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(250, 248, 244, 0.94);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.fav-icon-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: scale(1.06);
+}
+
+.fav-icon-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.fav-heart-svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+
+.fav-icon-btn.is-favorited {
+  border-color: var(--accent-border);
+  background: var(--bg-surface);
+  color: var(--accent);
+}
+
+.fav-icon-btn.is-favorited .fav-heart-svg {
+  fill: currentColor;
+}
+
 .listing-index-tag {
   padding: 3px 9px;
   border-radius: 999px;
@@ -742,6 +881,19 @@ textarea {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+}
+
+.details-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fav-detail-btn.is-favorited {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .details-title {
