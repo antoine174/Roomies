@@ -23,7 +23,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Query(value = """
     select new com.rommies.dto.ListingCardRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
-        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format)
+        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format, l.listUserId)
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
@@ -41,7 +41,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     select new com.rommies.dto.ListingDetailsRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
         l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
-        g.name, a.name)
+        g.name, a.name, l.listUserId)
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
@@ -69,6 +69,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
             l.type AS type,
             l.gender_restriction AS genderRestriction,
             l.area_id AS areaId,
+            l.list_user_id AS listerId,
             a.area_name AS areaName,
             g.governate_name AS governateName,
             m.public_id AS coverPublicId,
@@ -129,6 +130,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
         l.type AS type,
         l.gender_restriction AS genderRestriction,
         l.area_id AS areaId,
+        l.list_user_id AS listerId,
         a.area_name AS areaName,
         g.governate_name AS governateName,
         m.public_id AS coverPublicId,
@@ -182,7 +184,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     select new com.rommies.dto.ListingDetailsRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
         l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
-        g.name, a.name)
+        g.name, a.name, l.listUserId)
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId

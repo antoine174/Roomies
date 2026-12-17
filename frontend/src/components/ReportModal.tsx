@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { submitReport } from '../api/reportApi'
-import type { ReportReasonCategory, ReportTargetType } from '../types/report'
+import type {
+  ReportFeedbackKind,
+  ReportReasonCategory,
+  ReportTargetType,
+} from '../types/report'
 
 const MAX_DETAILS_LENGTH = 2000
 
@@ -24,6 +28,7 @@ interface ReportModalProps {
   targetId: number
   targetLabel?: string
   onClose: () => void
+  onFeedback?: (kind: ReportFeedbackKind) => void
 }
 
 interface ValidationErrors {
@@ -51,6 +56,7 @@ export default function ReportModal({
   targetId,
   targetLabel,
   onClose,
+  onFeedback,
 }: ReportModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const firstReasonRef = useRef<HTMLInputElement>(null)
@@ -98,7 +104,8 @@ export default function ReportModal({
     resetAndClose()
   }
 
-  function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
+  function handleDialogClick(event: MouseEvent<HTMLDialogElement>) {
+    event.stopPropagation()
     if (event.target === dialogRef.current) {
       resetAndClose()
     }
@@ -139,10 +146,19 @@ export default function ReportModal({
         reasonCategory,
         details: details.trim() || undefined,
       })
+      onFeedback?.('success')
       if (isDialogOpenRef.current && submissionIdRef.current === submissionId) {
         setIsSubmitted(true)
       }
     } catch (error) {
+      const status = (error as { status?: number } | null)?.status
+      onFeedback?.(
+        status === 409
+          ? 'duplicate'
+          : status === 429
+            ? 'rate-limit'
+            : 'error'
+      )
       if (isDialogOpenRef.current && submissionIdRef.current === submissionId) {
         setSubmissionError(getSubmissionError(error))
       }
@@ -172,7 +188,8 @@ export default function ReportModal({
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={handleCancel}
-      onClick={handleBackdropClick}
+      onClick={handleDialogClick}
+      onKeyDown={event => event.stopPropagation()}
     >
       <section className="report-dialog-panel">
         <header className="report-dialog-header">

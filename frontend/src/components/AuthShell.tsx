@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { signInWithPopup, signOut } from 'firebase/auth'
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase'
 import { loginWithToken, signupWithToken } from '../api/userApi'
@@ -30,6 +30,7 @@ const ROLE_OPTIONS: ReadonlyArray<{
 export default function AuthShell({ mode }: AuthShellProps) {
   const { setUser } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [selectedRole, setSelectedRole] = useState<SignupRole>('SEEKER')
   const [error, setError] = useState('')
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
@@ -54,7 +55,14 @@ export default function AuthShell({ mode }: AuthShellProps) {
         ? await loginWithToken(idToken)
         : await signupWithToken(idToken, selectedRole)
       setUser(user)
-      navigate('/', { replace: true })
+      const returnPath = (location.state as { from?: unknown } | null)?.from
+      const safeReturnPath =
+        typeof returnPath === 'string' &&
+        returnPath.startsWith('/') &&
+        !returnPath.startsWith('//')
+          ? returnPath
+          : '/'
+      navigate(safeReturnPath, { replace: true })
     } catch (err: unknown) {
       if (auth) {
         await signOut(auth).catch(() => {

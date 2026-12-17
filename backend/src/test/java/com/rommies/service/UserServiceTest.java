@@ -40,6 +40,7 @@ class UserServiceTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         UserResponseDto body = (UserResponseDto) response.getBody();
         assertNotNull(body);
+        assertEquals(1L, body.getId());
         assertEquals("mark", body.getUsername());
         assertEquals("mark@example.com", body.getEmail());
         assertEquals(Role.SEEKER, body.getRole());

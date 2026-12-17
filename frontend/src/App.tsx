@@ -10,6 +10,7 @@ import UploadListingPage from './pages/UploadListingPage'
 import ProfilePage from './pages/ProfilePage'
 import BookingsPage from './pages/BookingsPage'
 import AdminListingsPage from './pages/AdminListingsPage'
+import PublicProfilePage from './pages/PublicProfilePage'
 
 export default function App() {
   return (
@@ -75,6 +76,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/profile/:userId" element={<PublicProfilePage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

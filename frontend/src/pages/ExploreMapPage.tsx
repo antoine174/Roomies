@@ -15,6 +15,9 @@ import Navbar from '../components/Navbar'
 import MapSearchBar from '../components/MapSearchBar'
 import MapListingCard from '../components/MapListingCard'
 import ListingMap, { type MapAnchor, type MapBounds } from '../components/ListingMap'
+import ListingComments from '../components/ListingComments'
+import ReportAction from '../components/ReportAction'
+import { Link } from 'react-router-dom'
 import { getListingDetails, getListingsInBounds, getNearbyListings } from '../api/listingApi'
 import {
   fetchCommuteRoute,
@@ -452,6 +455,17 @@ export default function ExploreMapPage() {
                         {details.addressDetails && (
                           <p className="details-address">{details.addressDetails}</p>
                         )}
+                        <div className="details-profile-actions">
+                          <Link to={`/profile/${details.listerId}`} className="listing-profile-link">
+                            Lister profile
+                          </Link>
+                          <ReportAction
+                            targetType="LISTING"
+                            targetId={details.id}
+                            targetOwnerId={details.listerId}
+                            targetLabel={details.title}
+                          />
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -498,6 +512,7 @@ export default function ExploreMapPage() {
                         <p>{details.rentalTerms}</p>
                       </div>
                     )}
+                    <ListingComments listingId={details.id} />
                   </>
                 )
               )}

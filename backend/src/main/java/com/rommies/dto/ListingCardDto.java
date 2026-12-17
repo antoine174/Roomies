@@ -19,5 +19,6 @@ public record ListingCardDto(
         GenderRestriction genderRestriction,
         String governateName,
         String areaName,
-        String coverUrl         // card cover photo
+        String coverUrl,        // card cover photo
+        Long listerId
 ) {}

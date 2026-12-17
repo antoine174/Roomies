@@ -17,7 +17,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     @Query(value = """
     select new com.rommies.dto.ListingCardRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
-        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format)
+        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format, l.listUserId)
     from User u
     join u.favoriteListings l
     left join Area a on a.id = l.areaId
@@ -40,7 +40,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     select new com.rommies.dto.ListingDetailsRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
         l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
-        g.name, a.name)
+        g.name, a.name, l.listUserId)
     from User u
     join u.favoriteListings l
     left join Area a on a.id = l.areaId

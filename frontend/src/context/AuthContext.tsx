@@ -12,7 +12,14 @@ const STORAGE_KEY = 'rommies_user'
 function loadStoredUser(): UserProfile | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as UserProfile) : null
+    if (!raw) return null
+    const stored = JSON.parse(raw) as Partial<UserProfile>
+    return typeof stored.id === 'number' &&
+      typeof stored.username === 'string' &&
+      typeof stored.email === 'string' &&
+      typeof stored.role === 'string'
+      ? (stored as UserProfile)
+      : null
   } catch {
     return null
   }

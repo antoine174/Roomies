@@ -33,7 +33,8 @@ public class UserService {
         User user = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).orElse(null);
 
         if (user != null) {
-            UserResponseDto userResponse = new UserResponseDto(user.getUsername(), user.getEmail(), user.getRole());
+            UserResponseDto userResponse = new UserResponseDto(
+                    user.getId(), user.getUsername(), user.getEmail(), user.getRole());
             return ResponseEntity.ok(userResponse);
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
@@ -63,6 +64,7 @@ public class UserService {
         newUser.setRole(targetRole);
         User savedUser = userRepository.save(newUser);
         UserResponseDto userResponse = new UserResponseDto(
+                savedUser.getId(),
                 savedUser.getUsername(),
                 savedUser.getEmail(),
                 savedUser.getRole()
@@ -116,7 +118,8 @@ public class UserService {
         User user = userRepository.findById(id).orElse(null);
 
         if (user != null) {
-            UserResponseDto userResponse = new UserResponseDto(user.getUsername(), user.getEmail(), user.getRole());
+            UserResponseDto userResponse = new UserResponseDto(
+                    user.getId(), user.getUsername(), user.getEmail(), user.getRole());
             return ResponseEntity.ok(userResponse);
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");

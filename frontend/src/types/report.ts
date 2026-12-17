@@ -18,3 +18,5 @@ export interface ReportSubmissionResponse {
   reportId: number
   createdAt: string
 }
+
+export type ReportFeedbackKind = 'success' | 'duplicate' | 'rate-limit' | 'error'
