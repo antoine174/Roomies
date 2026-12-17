@@ -212,7 +212,7 @@ CREATE TABLE IF NOT EXISTS booking_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_active_request_per_user_listing
     ON booking_requests (user_id, list_id)
     WHERE is_active = TRUE;
--- changeset team:4
+-- changeset team:5
 CREATE INDEX IF NOT EXISTS idx_listing_status_lat_lng
     ON listing (status, latitude, longitude);
 CREATE TABLE IF NOT EXISTS user_favorites (

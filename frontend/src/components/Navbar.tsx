@@ -38,8 +38,8 @@ export default function Navbar() {
           >
             My Bookings
           </NavLink>
-          {user?.role !== 'SEEKER' && (
-          to="/map"
+          <NavLink
+            to="/map"
             className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
           >
             Map View
