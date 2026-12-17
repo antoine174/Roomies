@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -102,8 +103,23 @@ class AlertEvaluationServiceTest {
 
         service.evaluateReport(report);
 
-        verify(scamAlertRepository, org.mockito.Mockito.never()).save(any(ScamAlert.class));
+        verify(scamAlertRepository, never()).save(any(ScamAlert.class));
         assertEquals(ReportStatus.PENDING, report.getStatus());
+    }
+
+    @Test
+    void duplicateReportsFromOneReporterDoNotSatisfyUniqueReporterThreshold() {
+        Report firstReport = report(1L, 1L, ReportReasonCategory.SPAM);
+        Report repeatedReport = report(2L, 1L, ReportReasonCategory.SPAM);
+        when(reportRepository.findByTargetTypeAndTargetIdAndStatusAndCreatedAtGreaterThanEqual(
+                eq(ReportTargetType.LISTING), eq(8L), eq(ReportStatus.PENDING), any()))
+                .thenReturn(List.of(firstReport, repeatedReport));
+
+        service.evaluateReport(repeatedReport);
+
+        verify(scamAlertRepository, never()).save(any(ScamAlert.class));
+        assertEquals(ReportStatus.PENDING, firstReport.getStatus());
+        assertEquals(ReportStatus.PENDING, repeatedReport.getStatus());
     }
 
     @Test
@@ -138,6 +154,42 @@ class AlertEvaluationServiceTest {
         service.evaluateReport(report);
 
         assertEquals(AlertSeverity.HIGH, alert.getSeverity());
+    }
+
+    @Test
+    void escalatesExistingAlertFromMediumToHighAndCritical() {
+        ScamAlert alert = new ScamAlert();
+        alert.setSeverity(AlertSeverity.MEDIUM);
+        alert.setReports(new LinkedHashSet<>());
+        for (long reportId = 1; reportId <= 3; reportId++) {
+            Report linkedReport = report(reportId, reportId, ReportReasonCategory.SPAM);
+            linkedReport.setStatus(ReportStatus.LINKED_TO_ALERT);
+            alert.getReports().add(linkedReport);
+        }
+
+        List<Report> highSeverityReports = new ArrayList<>();
+        for (long reportId = 4; reportId <= 5; reportId++) {
+            highSeverityReports.add(report(reportId, reportId, ReportReasonCategory.SPAM));
+        }
+        List<Report> criticalSeverityReports = new ArrayList<>();
+        for (long reportId = 6; reportId <= 10; reportId++) {
+            criticalSeverityReports.add(report(reportId, reportId, ReportReasonCategory.SPAM));
+        }
+
+        when(scamAlertRepository.findFirstByTargetTypeAndTargetIdAndStatusIn(
+                eq(ReportTargetType.LISTING), eq(8L), any())).thenReturn(Optional.of(alert));
+        when(reportRepository.findByTargetTypeAndTargetIdAndStatus(
+                ReportTargetType.LISTING, 8L, ReportStatus.PENDING))
+                .thenReturn(highSeverityReports)
+                .thenReturn(criticalSeverityReports);
+
+        service.evaluateReport(highSeverityReports.get(0));
+        assertEquals(AlertSeverity.HIGH, alert.getSeverity());
+        assertEquals(5, alert.getReportCount());
+
+        service.evaluateReport(criticalSeverityReports.get(0));
+        assertEquals(AlertSeverity.CRITICAL, alert.getSeverity());
+        assertEquals(10, alert.getReportCount());
     }
 
     private Report report(Long id, Long reporterId, ReportReasonCategory reason) {
