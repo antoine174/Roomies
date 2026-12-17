@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.enums.Role;
 import com.rommies.repository.UserRepository;
 
 import jakarta.servlet.FilterChain;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -61,9 +63,14 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             );
             String uid = decodedToken.getUid();
             List<GrantedAuthority> authorities = userRepository.findByFirebaseUid(uid)
-                .<List<GrantedAuthority>>map(user -> List.of(
-                    new SimpleGrantedAuthority(user.getRole().name())
-                ))
+                .<List<GrantedAuthority>>map(user -> {
+                    List<GrantedAuthority> userAuthorities = new ArrayList<>();
+                    userAuthorities.add(new SimpleGrantedAuthority(user.getRole().name()));
+                    if (user.getRole() == Role.ADMIN) {
+                        userAuthorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+                    }
+                    return userAuthorities;
+                })
                 .orElse(List.of());
 
             UsernamePasswordAuthenticationToken authentication =
