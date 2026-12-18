@@ -129,7 +129,7 @@ public class AccountBanService {
         target.setTokenVersion(Math.incrementExact(target.getTokenVersion()));
         userRepository.save(target);
 
-        int hiddenListingCount = listingRepository.hideApprovedAndPendingListingsByOwnerId(
+        int hiddenListingCount = listingRepository.hideApprovedListingsByOwnerId(
                 targetUserId, normalizedReason, bannedAt);
 
         String autoResolvedNote = (alertId != null)

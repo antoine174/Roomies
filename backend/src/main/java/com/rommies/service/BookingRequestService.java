@@ -159,6 +159,8 @@ public class BookingRequestService {
                 saved.isRenewable(),
                 updated
         ));
+    }
+
     private void requireNotHiddenByBan(Listing listing) {
         if (listing.isHiddenByBan()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
