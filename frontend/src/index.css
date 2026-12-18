@@ -2376,3 +2376,47 @@ textarea {
     bottom: 12px;
   }
 }
+
+/* ─── Lister Pending Verification (SCRUM-61) ─────────────────────────────── */
+.nav-pending-badge {
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.verification-gate-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(24px, 4vw, 36px);
+  border-color: var(--amber-border);
+}
+
+.verification-gate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.verification-gate-top .status-pill {
+  gap: 5px;
+}
+
+.verification-gate-title {
+  margin-top: 2px;
+}
+
+.verification-gate-copy {
+  max-width: 56ch;
+  color: var(--text-secondary);
+}
+
+.verification-gate-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}

@@ -186,3 +186,14 @@ export function getListingsInBounds(
   params.set('maxLng', bounds.maxLng.toFixed(6))
   return fetchMapJson<MapListingDto[]>(`/api/listings/bounds?${params.toString()}`, signal)
 }
+
+export function isListerNotVerifiedError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    'code' in err &&
+    Number((err as { status: unknown }).status) === 403 &&
+    (err as { code: unknown }).code === 'LISTER_NOT_VERIFIED'
+  )
+}
