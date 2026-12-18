@@ -2,10 +2,12 @@ package com.rommies.service;
 
 import com.rommies.dto.AccountBanResponseDto;
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.BanAccountRequestDto;
 import com.rommies.entity.ModerationAuditLog;
 import com.rommies.entity.ScamAlert;
 import com.rommies.entity.User;
 import com.rommies.enums.AccountStatus;
+import com.rommies.enums.BanDesignation;
 import com.rommies.enums.Role;
 import com.rommies.enums.ScamAlertStatus;
 import com.rommies.repository.ListingRepository;
@@ -51,16 +53,15 @@ public class AccountBanService {
     @Transactional
     public AccountBanResponseDto banAccount(
             Long targetUserId,
-            Long alertId,
             AuthenticationDto authenticatedAdmin,
-            String reason
+            BanAccountRequestDto request
     ) {
         if (authenticatedAdmin == null
                 || authenticatedAdmin.getFirebaseUid() == null
                 || authenticatedAdmin.getFirebaseUid().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
         }
-        if (reason == null || reason.isBlank()) {
+        if (request == null || request.reason() == null || request.reason().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ban reason is required");
         }
 
@@ -82,9 +83,15 @@ public class AccountBanService {
         AccountStatus banStatus;
         String auditAction;
         if (target.getRole() == Role.SEEKER) {
+            if (request.designation() != BanDesignation.SPAM) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seekers can only be designated as SPAM");
+            }
             banStatus = AccountStatus.BANNED_SPAM;
             auditAction = "SEEKER_MARKED_SPAM";
         } else if (target.getRole() == Role.LISTER) {
+            if (request.designation() != BanDesignation.SCAMMER) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Listers can only be designated as SCAMMER");
+            }
             banStatus = AccountStatus.BANNED_SCAMMER;
             auditAction = "LISTER_MARKED_SCAMMER";
         } else {
@@ -92,6 +99,7 @@ public class AccountBanService {
         }
 
         ScamAlert alert = null;
+        Long alertId = request.alertId();
         if (alertId != null) {
             alert = scamAlertRepository.findByIdForUpdate(alertId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Scam alert not found"));
@@ -105,7 +113,7 @@ public class AccountBanService {
         }
 
         Instant bannedAt = Instant.now();
-        String normalizedReason = reason.trim();
+        String normalizedReason = request.reason().trim();
         target.setAccountStatus(banStatus);
         target.setBannedAt(bannedAt);
         target.setBannedBy(admin.getId());

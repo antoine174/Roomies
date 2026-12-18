@@ -1,6 +1,7 @@
 package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.BanAccountRequestDto;
 import com.rommies.entity.ScamAlert;
 import com.rommies.entity.User;
 import com.rommies.enums.AccountStatus;
@@ -85,11 +86,12 @@ class AccountBanServiceTest {
 
     @Test
     void seekerBanUpdatesAccountListingsAlertReportsAndAuditLog() {
-        var result = service.banAccount(9L, 7L, principal, " Confirmed spam ");
+        var result = service.banAccount(9L, principal,
+                new BanAccountRequestDto(com.rommies.enums.BanDesignation.SPAM, " Confirmed spam ", 7L));
 
         assertEquals(9L, result.userId());
         assertEquals(AccountStatus.BANNED_SPAM, result.accountStatus());
-        assertEquals(2, result.hiddenListingCount());
+        assertEquals(2, result.hiddenListingsCount());
         assertEquals(7L, result.alertId());
         assertNotNull(result.bannedAt());
         assertEquals(AccountStatus.BANNED_SPAM, target.getAccountStatus());
@@ -117,7 +119,8 @@ class AccountBanServiceTest {
     @Test
     void listerBanUsesScammerDesignation() {
         target.setRole(Role.LISTER);
-        var result = service.banAccount(9L, null, principal, "Scam listing");
+        var result = service.banAccount(9L, principal,
+                new BanAccountRequestDto(com.rommies.enums.BanDesignation.SCAMMER, "Scam listing", null));
 
         assertEquals(AccountStatus.BANNED_SCAMMER, result.accountStatus());
         verify(auditLogRepository).save(argThat(audit ->
@@ -131,7 +134,8 @@ class AccountBanServiceTest {
         target.setRole(Role.ADMIN);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.banAccount(9L, 7L, principal, "reason"));
+                () -> service.banAccount(9L, principal,
+                        new BanAccountRequestDto(com.rommies.enums.BanDesignation.SPAM, "reason", 7L)));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
         verify(userRepository, never()).save(target);
@@ -145,7 +149,8 @@ class AccountBanServiceTest {
         target.setAccountStatus(AccountStatus.BANNED_SPAM);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.banAccount(9L, 7L, principal, "reason"));
+                () -> service.banAccount(9L, principal,
+                        new BanAccountRequestDto(com.rommies.enums.BanDesignation.SPAM, "reason", 7L)));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(userRepository, never()).save(target);
@@ -153,11 +158,27 @@ class AccountBanServiceTest {
     }
 
     @Test
+    void rejectsDesignationThatDoesNotMatchTargetRole() {
+        target.setRole(Role.LISTER);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.banAccount(9L, principal,
+                        new BanAccountRequestDto(com.rommies.enums.BanDesignation.SPAM, "reason", null)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(userRepository, never()).save(target);
+        verify(listingRepository, never()).hideApprovedListingsByOwnerId(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void rejectsAlertForDifferentAccount() {
         alert.setTargetOwnerId(11L);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.banAccount(9L, 7L, principal, "reason"));
+                () -> service.banAccount(9L, principal,
+                        new BanAccountRequestDto(com.rommies.enums.BanDesignation.SPAM, "reason", 7L)));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(userRepository, never()).save(target);

@@ -30,11 +30,13 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     left join Governate g on g.id = a.governateId
     left join ListingMedia m on m.listId = l.listId and m.cover = true
     where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
     """,
     countQuery = """
     select count(l) from Listing l
     where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     """)
     Page<ListingCardRow> findHomeListings(Pageable pageable);
 
@@ -46,7 +48,9 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
-    where l.listId = :id and l.status = com.rommies.enums.ListingStatus.APPROVED
+    where l.listId = :id
+      and l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     """)
     Optional<ListingDetailsRow> findDetailsById(@Param("id") Long id);
 
@@ -103,6 +107,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
         LEFT JOIN governate g ON g.governate_id = a.governate_id
         LEFT JOIN listing_media m ON m.list_id = l.list_id AND m.is_cover = TRUE
         WHERE l.status = 'APPROVED'
+          AND l.is_hidden_by_ban = FALSE
           AND l.latitude IS NOT NULL
           AND l.longitude IS NOT NULL
           AND l.latitude BETWEEN :minLat AND :maxLat
@@ -156,6 +161,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     LEFT JOIN governate g ON g.governate_id = a.governate_id
     LEFT JOIN listing_media m ON m.list_id = l.list_id AND m.is_cover = TRUE
     WHERE l.status = 'APPROVED'
+      AND l.is_hidden_by_ban = FALSE
       AND l.latitude IS NOT NULL
       AND l.longitude IS NOT NULL
       AND l.latitude BETWEEN :minLat AND :maxLat

@@ -13,11 +13,14 @@ import com.rommies.repository.ListingRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
@@ -67,5 +70,22 @@ class CommentServiceTest {
         assertEquals(createdAt, response.createdAt());
         verify(commentRepository).saveAndFlush(argThat(comment ->
                 comment.getUserId().equals(4L) && comment.getListingId().equals(8L)));
+    }
+
+    @Test
+    void hiddenListingCannotBeCommentedOn() {
+        AuthenticationDto auth = new AuthenticationDto("seeker@example.com", "seeker-uid");
+        User author = new User(4L, "seeker-uid", "seeker", "seeker@example.com", Role.SEEKER, null, null);
+        Listing listing = new Listing();
+        listing.setListId(8L);
+        listing.setStatus(ListingStatus.APPROVED);
+        listing.setHiddenByBan(true);
+        when(userRepository.findByFirebaseUid("seeker-uid")).thenReturn(Optional.of(author));
+        when(listingRepository.findById(8L)).thenReturn(Optional.of(listing));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () ->
+                commentService.addListingComment(8L, auth, new CreateCommentRequestDto("text")));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
     }
 }

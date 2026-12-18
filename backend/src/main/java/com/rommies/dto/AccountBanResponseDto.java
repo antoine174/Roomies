@@ -8,7 +8,7 @@ public record AccountBanResponseDto(
         Long userId,
         AccountStatus accountStatus,
         Instant bannedAt,
-        int hiddenListingCount,
+        int hiddenListingsCount,
         Long alertId
 ) {
 }
