@@ -25,6 +25,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     left join ListingMedia m on m.listId = l.listId and m.cover = true
     where u.id = :userId
       and l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
     """,
     countQuery = """
@@ -33,6 +34,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     join u.favoriteListings l
     where u.id = :userId
       and l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     """)
     Page<ListingCardRow> findFavoriteListings(@Param("userId") Long userId, Pageable pageable);
 
@@ -48,6 +50,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     where u.id = :userId
       and l.listId = :listingId
       and l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     """)
     Optional<ListingDetailsRow> findFavoriteDetailsById(
             @Param("userId") Long userId,
@@ -58,6 +61,7 @@ public interface FavoriteRepository extends JpaRepository<Listing, Long> {
     from User u
     join u.favoriteListings l
     where u.id = :userId
+      and l.hiddenByBan = false
     order by l.listId desc
     """)
     List<Long> findFavoriteListingIds(@Param("userId") Long userId);

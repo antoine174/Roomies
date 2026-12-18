@@ -15,6 +15,7 @@ import com.rommies.enums.ReportTargetType;
 import com.rommies.enums.ScamAlertStatus;
 import com.rommies.config.SecurityConfig;
 import com.rommies.middleware.FirebaseAuthFilter;
+import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ScamAlertQueryService;
 import org.junit.jupiter.api.Test;
@@ -59,13 +60,17 @@ class ScamAlertControllerTest {
     @MockitoBean
     private UserRepository userRepository;
 
+    @MockitoBean
+    private FirebaseIdentityProvider firebaseIdentityProvider;
+
     @Test
     @WithMockUser(roles = "ADMIN")
     void listsFilteredAlertsWithRequestedSort() throws Exception {
         ScamAlertListItemDto alert = new ScamAlertListItemDto(
                 7L, ReportTargetType.LISTING, 8L, 9L, AlertSeverity.CRITICAL,
                 "SCAM_SUSPECTED", 3, ScamAlertStatus.OPEN,
-                Instant.parse("2026-12-18T00:00:00Z"), Instant.parse("2026-12-18T00:00:00Z"));
+                Instant.parse("2026-12-18T00:00:00Z"), Instant.parse("2026-12-18T00:00:00Z"),
+                null, null, null);
         when(scamAlertQueryService.getAlerts(
                 ScamAlertStatus.OPEN, AlertSeverity.CRITICAL, ReportTargetType.LISTING,
                 1, 25, "severity", Sort.Direction.DESC))
@@ -111,7 +116,7 @@ class ScamAlertControllerTest {
                 new AlertTargetSnapshotDto(ReportTargetType.LISTING, 8L, "Room near campus",
                         "No pets", 9L, "Lister", Role.LISTER,
                         null, null, null, null, null, null),
-                Role.LISTER, 1, 5, List.of());
+                Role.LISTER, 1, 5, List.of(), null, null);
         when(scamAlertQueryService.getAlert(7L)).thenReturn(detail);
 
         mockMvc.perform(get("/api/admin/alerts/7"))

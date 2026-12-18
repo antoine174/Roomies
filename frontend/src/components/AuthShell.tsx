@@ -37,6 +37,8 @@ export default function AuthShell({ mode }: AuthShellProps) {
   const [loading, setLoading] = useState(false)
 
   const isLogin = mode === 'login'
+  const accountSuspended = isLogin &&
+    new URLSearchParams(location.search).get('reason') === 'account-suspended'
 
   async function handleGoogleAuth() {
     setError('')
@@ -73,8 +75,16 @@ export default function AuthShell({ mode }: AuthShellProps) {
         typeof err === 'object' && err !== null && 'status' in err
           ? Number((err as { status: unknown }).status)
           : null
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? (err as { code: unknown }).code
+          : null
       setErrorStatus(status)
-      if (status === 404 && isLogin) {
+      if (code === 'ACCOUNT_BANNED') {
+        setError(accountSuspended
+          ? ''
+          : 'Your account has been suspended. You have been signed out and cannot sign in while the suspension is active.')
+      } else if (status === 404 && isLogin) {
         setError('No account found with this Google account. Please sign up first.')
       } else if (status === 409 && !isLogin) {
         setError('An account with this email already exists. Please sign in instead.')
@@ -164,6 +174,13 @@ export default function AuthShell({ mode }: AuthShellProps) {
                   : 'Choose your role and sign up using your Google account.'}
               </p>
             </div>
+
+            {accountSuspended && (
+              <div className="editorial-alert is-error" role="alert">
+                Your account has been suspended. You have been signed out and cannot sign in
+                while the suspension is active.
+              </div>
+            )}
 
             {!isLogin && (
               <div className="role-picker" role="radiogroup" aria-label="Account role">

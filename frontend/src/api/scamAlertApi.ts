@@ -1,7 +1,9 @@
 import { apiRequest } from './client'
 import type {
   AdminAlertsQuery,
+  AccountBanResponse,
   AlertRejectionResponse,
+  BanAccountRequest,
   RejectScamAlertRequest,
   ScamAlertDetail,
   ScamAlertPage,
@@ -38,6 +40,17 @@ export function rejectAdminAlert(
   request: RejectScamAlertRequest
 ): Promise<AlertRejectionResponse> {
   return apiRequest<AlertRejectionResponse>(`/api/admin/alerts/${id}/reject`, {
+    method: 'POST',
+    body: request,
+  })
+}
+
+/** POST /api/admin/users/{userId}/ban */
+export function banAdminUser(
+  userId: number,
+  request: BanAccountRequest
+): Promise<AccountBanResponse> {
+  return apiRequest<AccountBanResponse>(`/api/admin/users/${userId}/ban`, {
     method: 'POST',
     body: request,
   })
