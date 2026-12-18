@@ -1,7 +1,7 @@
 package com.rommies.repository;
 
-import com.rommies.entity.Report;
 import com.rommies.dto.LinkedAlertReportDto;
+import com.rommies.entity.Report;
 import com.rommies.enums.ReportReasonCategory;
 import com.rommies.enums.ReportStatus;
 import com.rommies.enums.ReportTargetType;
@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
@@ -63,19 +64,30 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             """)
     List<LinkedAlertReportDto> findLinkedReportsByAlertId(@Param("alertId") Long alertId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             update reports
             set status = 'DISMISSED', updated_at = CURRENT_TIMESTAMP
             where id in (select report_id from scam_alert_reports where alert_id = :alertId)
+              and status in ('PENDING', 'LINKED_TO_ALERT')
             """, nativeQuery = true)
     int dismissLinkedReports(@Param("alertId") Long alertId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             update reports
             set status = 'RESOLVED', updated_at = CURRENT_TIMESTAMP
             where id in (select report_id from scam_alert_reports where alert_id = :alertId)
+              and status in ('PENDING', 'LINKED_TO_ALERT')
             """, nativeQuery = true)
     int resolveLinkedReports(@Param("alertId") Long alertId);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            update reports
+            set status = 'RESOLVED', updated_at = CURRENT_TIMESTAMP
+            where id in (select report_id from scam_alert_reports where alert_id in (:alertIds))
+              and status in ('PENDING', 'LINKED_TO_ALERT')
+            """, nativeQuery = true)
+    int resolveLinkedReportsByAlertIds(@Param("alertIds") Collection<Long> alertIds);
 }
