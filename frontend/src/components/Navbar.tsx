@@ -61,12 +61,20 @@ export default function Navbar() {
             </NavLink>
           )}
         {user?.role === 'ADMIN' && (
-          <NavLink
-            to="/admin/listings"
-            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
-          >
-            Admin
-          </NavLink>
+          <>
+            <NavLink
+              to="/admin/listings"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Admin listings
+            </NavLink>
+            <NavLink
+              to="/admin/alerts"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Scam alerts
+            </NavLink>
+          </>
         )}
           <NavLink
             to="/profile"

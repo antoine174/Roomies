@@ -10,6 +10,9 @@ import UploadListingPage from './pages/UploadListingPage'
 import ProfilePage from './pages/ProfilePage'
 import BookingsPage from './pages/BookingsPage'
 import AdminListingsPage from './pages/AdminListingsPage'
+import AdminAlertsPage from './pages/AdminAlertsPage'
+import AdminAlertDetailPage from './pages/AdminAlertDetailPage'
+import PublicProfilePage from './pages/PublicProfilePage'
 
 export default function App() {
   return (
@@ -21,6 +24,22 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminListingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/alerts"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminAlertsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/alerts/:id"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminAlertDetailPage />
               </ProtectedRoute>
             }
           />
@@ -75,6 +94,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/profile/:userId" element={<PublicProfilePage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

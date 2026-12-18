@@ -65,7 +65,7 @@ public class FavoriteService {
         User user = resolveUser(authenticationDto);
         Listing listing = favoriteRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
-        if (listing.getStatus() == ListingStatus.DECLINED) {
+        if (listing.getStatus() == ListingStatus.DECLINED || listing.isHiddenByBan()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
 

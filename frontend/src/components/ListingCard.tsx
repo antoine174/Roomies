@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { ListingCardDto } from '../types/listing'
+import ReportAction from './ReportAction'
 import { formatGender, formatType } from '../utils/listingFormat'
 
 interface ListingCardProps {
@@ -99,6 +101,22 @@ export default function ListingCard({
         </div>
 
         {footer}
+
+        <div
+          className="listing-card-social-actions"
+          onClick={event => event.stopPropagation()}
+          onKeyDown={event => event.stopPropagation()}
+        >
+          <Link to={`/profile/${item.listerId}`} className="listing-profile-link">
+            Lister profile →
+          </Link>
+          <ReportAction
+            targetType="LISTING"
+            targetId={item.id}
+            targetOwnerId={item.listerId}
+            targetLabel={item.title}
+          />
+        </div>
       </div>
     </article>
   )

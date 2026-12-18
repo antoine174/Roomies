@@ -5,6 +5,7 @@ import com.rommies.dto.MapListingDto;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.enums.ListingType;
+import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
 import com.rommies.controller.ListingController;
@@ -35,6 +36,7 @@ class ListingControllerTest {
   @Autowired MockMvc mockMvc;
   @MockitoBean ListingService listingService;   // @MockitoBean on Spring Boot 3.4+
   @MockitoBean UserRepository userRepository;
+  @MockitoBean FirebaseIdentityProvider firebaseIdentityProvider;
 
   private static final String VALID_JSON = """
       {"title":"Room in Smouha","longitude":29.9187,"latitude":31.2001,"price":3500,
@@ -82,7 +84,7 @@ class ListingControllerTest {
         BigDecimal.valueOf(31.2001), BigDecimal.valueOf(29.9187),
         "Camp Caesar", BigDecimal.valueOf(2500), 2, 2, 2, true, null,
         ListingType.SHARED_ROOM, GenderRestriction.ANY, 1L, "Camp Caesar", "Alexandria",
-        "listings/1/cover", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 0.42
+        "listings/1/cover", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 0.42, 2L
     );
     when(listingService.getNearbyListings(31.20, 29.92, 5.0, BigDecimal.valueOf(3000), null, null, null))
         .thenReturn(List.of(dto));
@@ -94,6 +96,7 @@ class ListingControllerTest {
             .param("maxPrice", "3000"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].id").value(1))
+        .andExpect(jsonPath("$[0].listerId").value(2))
         .andExpect(jsonPath("$[0].coverPublicId").value("listings/1/cover"))
         .andExpect(jsonPath("$[0].distanceKm").value(0.42));
   }
@@ -106,7 +109,7 @@ class ListingControllerTest {
         BigDecimal.valueOf(31.2150), BigDecimal.valueOf(29.9400),
         "Smouha", BigDecimal.valueOf(3800), 1, 1, 1, true, null,
         ListingType.PRIVATE_ROOM, GenderRestriction.FEMALE, 2L, "Smouha", "Alexandria",
-        "listings/2/cover", null, null
+        "listings/2/cover", null, null, 2L
     );
     when(listingService.getListingsInBounds(31.18, 31.24, 29.88, 29.98, null, null, GenderRestriction.FEMALE, null))
         .thenReturn(List.of(dto));

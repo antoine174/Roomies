@@ -1,5 +1,8 @@
 import type { ReactNode, RefObject } from 'react'
 import type { ListingDetailsDto } from '../types/listing'
+import { Link } from 'react-router-dom'
+import ListingComments from './ListingComments'
+import ReportAction from './ReportAction'
 import { formatGender, formatType } from '../utils/listingFormat'
 
 interface ListingDetailsPanelProps {
@@ -47,6 +50,18 @@ export default function ListingDetailsPanel({
               </div>
 
               <div className="details-head-actions">
+                <Link
+                  to={`/profile/${details.listerId}`}
+                  className="btn-editorial-ghost btn-sm"
+                >
+                  Lister profile
+                </Link>
+                <ReportAction
+                  targetType="LISTING"
+                  targetId={details.id}
+                  targetOwnerId={details.listerId}
+                  targetLabel={details.title}
+                />
                 <button
                   type="button"
                   className={`btn-editorial-ghost btn-sm fav-detail-btn ${
@@ -123,6 +138,7 @@ export default function ListingDetailsPanel({
             )}
 
             {children}
+            <ListingComments listingId={details.id} />
           </>
         )
       )}

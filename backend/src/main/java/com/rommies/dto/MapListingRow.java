@@ -22,4 +22,5 @@ public interface MapListingRow {
     String getCoverPublicId();
     String getCoverFormat();
     Double getDistanceKm();
+    Long getListerId();
 }

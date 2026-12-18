@@ -20,5 +20,6 @@ public record ListingDetailsRow(
         BigDecimal longitude,
         BigDecimal latitude,
         String governateName,
-        String areaName
+        String areaName,
+        Long listerId
 ) {}
