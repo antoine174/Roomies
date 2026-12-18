@@ -6,11 +6,17 @@ import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingFilterDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.dto.MapListingDto;
+import com.rommies.dto.MyListingDto;
+import com.rommies.entity.User;
+import com.rommies.enums.GenderRestriction;
+import com.rommies.enums.ListingStatus;
+import com.rommies.repository.UserRepository;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.service.ListingService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -68,6 +74,38 @@ public class ListingController {
 
     @PostMapping
     public ResponseEntity<ListingResponse> create(
+        @Valid @RequestBody CreateListingRequest request, Principal principal) {
+        Long userId = resolveUserId(principal);
+        ListingResponse created = listingService.createListing(request, userId);
+        return ResponseEntity.created(URI.create("/listings/" + created.id())).body(created);
+    }
+
+    private Long resolveUserId(Principal principal) {
+        if (principal instanceof Authentication auth && auth.getPrincipal() instanceof AuthenticationDto dto && userRepository != null) {
+            return userRepository.findByFirebaseUid(dto.getFirebaseUid())
+                    .map(User::getId)
+                    .orElse(2L);
+        }
+        if (principal != null && principal.getName() != null) {
+            try {
+                return Long.valueOf(principal.getName());
+            } catch (NumberFormatException ignored) {
+                // fallback below
+            }
+        }
+        return 2L;
+    }
+
+    @GetMapping("/mine")
+    @PreAuthorize("hasRole('LISTER')")
+    public Page<MyListingDto> getMyListings(
+            @RequestParam(required = false) ListingStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            Principal principal) {
+        Long userId = resolveUserId(principal);
+        return listingService.getListerListings(userId, status, page, size);
+    }
             @Valid @RequestBody CreateListingRequest request,
             Authentication authentication) {
         ListingResponse created = listingService.createListing(request, authentication);

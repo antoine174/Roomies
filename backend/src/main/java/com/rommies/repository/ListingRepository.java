@@ -5,6 +5,7 @@ import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsRow;
 import com.rommies.dto.ListingFilterDto;
 import com.rommies.dto.MapListingRow;
+import com.rommies.dto.MyListingRow;
 import com.rommies.entity.Listing;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
@@ -271,4 +272,39 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     where l.listId = :id
     """)
     Optional<ListingDetailsRow> findAdminDetailsById(@Param("id") Long id);
+
+    @Query(value = """
+        SELECT l.list_id          AS listId,
+               l.title            AS title,
+               l.price            AS price,
+               l.type             AS type,
+               l.status           AS status,
+               l.capacity         AS capacity,
+               l.available_spots  AS availableSpots,
+               l.beds             AS beds,
+               l.available_from   AS availableFrom,
+               l.count_flags      AS countFlags,
+               a.name             AS areaName,
+               (SELECT m.url
+                  FROM listing_media m
+                 WHERE m.list_id = l.list_id
+                 ORDER BY m.cover DESC, m.position ASC
+                 LIMIT 1)         AS coverUrl
+          FROM listing l
+          LEFT JOIN area a ON a.area_id = l.area_id
+         WHERE l.list_user_id = :userId
+           AND (CAST(:status AS VARCHAR) IS NULL OR l.status = CAST(:status AS VARCHAR))
+         ORDER BY l.list_id DESC
+        """,
+        countQuery = """
+        SELECT COUNT(*)
+          FROM listing l
+         WHERE l.list_user_id = :userId
+           AND (CAST(:status AS VARCHAR) IS NULL OR l.status = CAST(:status AS VARCHAR))
+        """,
+        nativeQuery = true)
+        Page<MyListingRow> findByLister(@Param("userId") Long userId,
+                                        @Param("status") String status,
+                                        Pageable pageable);
+}
 }

@@ -61,6 +61,14 @@ export default function Navbar() {
               Upload Listing
             </NavLink>
           )}
+          {user?.role === 'LISTER' && (
+            <NavLink
+              to="/my-listings"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              My Listings
+            </NavLink>
+          )}
         {user?.role === 'ADMIN' && (
           <>
             <NavLink
