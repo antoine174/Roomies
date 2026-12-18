@@ -13,6 +13,7 @@ import BookingsPage from './pages/BookingsPage'
 import AdminListingsPage from './pages/AdminListingsPage'
 import AdminAlertsPage from './pages/AdminAlertsPage'
 import AdminAlertDetailPage from './pages/AdminAlertDetailPage'
+import AdminVerificationPage from './pages/AdminVerificationPage'
 import PublicProfilePage from './pages/PublicProfilePage'
 
 export default function App() {
@@ -41,6 +42,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminAlertDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/verifications"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminVerificationPage />
               </ProtectedRoute>
             }
           />
