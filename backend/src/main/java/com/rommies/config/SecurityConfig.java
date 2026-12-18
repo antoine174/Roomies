@@ -40,9 +40,9 @@ public class SecurityConfig {
               .authorizeHttpRequests(auth -> auth
                   .requestMatchers(HttpMethod.POST, "/api/reports").authenticated()
                   .requestMatchers("/api/public/**", "/error", "/habits/**", "/users/**").permitAll()
-                  .requestMatchers(HttpMethod.GET, "/listings/**").permitAll()
+                  .requestMatchers(HttpMethod.GET, "/listings/**", "/api/listings/**").permitAll()
                   .requestMatchers("/admin/**").hasAuthority("ADMIN")
-                  .requestMatchers("/listings/**").hasAuthority("LISTER")
+                  .requestMatchers("/listings/**", "/api/listings/**").hasAuthority("LISTER")
                   .anyRequest().authenticated()
               )
           .addFilterBefore(firebaseAuthFilter, UsernamePasswordAuthenticationFilter.class);
