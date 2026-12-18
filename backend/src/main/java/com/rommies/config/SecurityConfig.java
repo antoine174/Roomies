@@ -16,6 +16,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 @Configuration
 @EnableWebSecurity
@@ -37,12 +39,16 @@ public class SecurityConfig {
           .sessionManagement(session ->
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
           )
+          .exceptionHandling(ex ->
+            ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+          )
               .authorizeHttpRequests(auth -> auth
                   .requestMatchers(HttpMethod.POST, "/api/reports").authenticated()
                   .requestMatchers("/api/public/**", "/error", "/habits/**", "/users/**").permitAll()
                   .requestMatchers(HttpMethod.GET, "/listings/**", "/api/listings/**").permitAll()
                   .requestMatchers("/admin/**").hasAuthority("ADMIN")
                   .requestMatchers("/listings/**", "/api/listings/**").hasAuthority("LISTER")
+                  .requestMatchers("/verification/**").hasAuthority("LISTER")
                   .anyRequest().authenticated()
               )
           .addFilterBefore(firebaseAuthFilter, UsernamePasswordAuthenticationFilter.class);
