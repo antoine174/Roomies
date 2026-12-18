@@ -63,7 +63,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
             update listing
             set is_hidden_by_ban = true, hidden_reason = :reason, hidden_at = :hiddenAt
             where list_user_id = :ownerId
-              and status = 'APPROVED'
+              and status in ('APPROVED', 'PENDING')
               and is_hidden_by_ban = false
             """, nativeQuery = true)
     int hideApprovedListingsByOwnerId(
