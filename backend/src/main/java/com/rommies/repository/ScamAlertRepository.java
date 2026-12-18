@@ -1,8 +1,8 @@
 package com.rommies.repository;
 
-import com.rommies.entity.ScamAlert;
 import com.rommies.dto.ScamAlertSeverityCountDto;
 import com.rommies.dto.ScamAlertStatusCountDto;
+import com.rommies.entity.ScamAlert;
 import com.rommies.enums.AlertSeverity;
 import com.rommies.enums.ReportTargetType;
 import com.rommies.enums.ScamAlertStatus;
@@ -23,6 +23,19 @@ public interface ScamAlertRepository extends JpaRepository<ScamAlert, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from ScamAlert a where a.id = :id")
     Optional<ScamAlert> findByIdForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a
+            from ScamAlert a
+            where a.targetOwnerId = :ownerId
+              and a.status in :statuses
+            order by a.id asc
+            """)
+    List<ScamAlert> findActiveByTargetOwnerIdForUpdate(
+            @Param("ownerId") Long ownerId,
+            @Param("statuses") Collection<ScamAlertStatus> statuses
+    );
 
     Optional<ScamAlert> findFirstByTargetTypeAndTargetIdAndStatusIn(
             ReportTargetType targetType,
