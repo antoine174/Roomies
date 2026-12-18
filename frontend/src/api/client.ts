@@ -37,7 +37,28 @@ export async function apiRequest<T>(
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    const err = new Error(text || `Request failed (${res.status})`) as Error & { status: number }
+    let message = text || `Request failed (${res.status})`
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as {
+          message?: string
+          error?: string
+          errors?: Array<{ field?: string; defaultMessage?: string }>
+        }
+        if (Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+          message = parsed.errors
+            .map(e => (e.field ? `${e.field}: ${e.defaultMessage ?? 'invalid'}` : e.defaultMessage ?? 'Invalid value'))
+            .join(' · ')
+        } else if (parsed.message) {
+          message = parsed.message
+        } else if (parsed.error) {
+          message = parsed.error
+        }
+      } catch {
+        // Keep raw response text
+      }
+    }
+    const err = new Error(message) as Error & { status: number }
     err.status = res.status
     throw err
   }

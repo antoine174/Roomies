@@ -22,6 +22,8 @@ const AREAS: ReadonlyArray<{ id: number; name: string; governate: string }> = [
 ]
 
 export default function UploadListingPage() {
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const [title, setTitle] = useState('')
   const [areaId, setAreaId] = useState<string>('1')
   const [price, setPrice] = useState('')
@@ -299,6 +301,7 @@ export default function UploadListingPage() {
               <input
                 id="availableFrom"
                 type="date"
+                min={today}
                 value={availableFrom}
                 onChange={e => setAvailableFrom(e.target.value)}
               />
