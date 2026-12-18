@@ -5,6 +5,7 @@ import com.rommies.dto.MapListingDto;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.enums.ListingType;
+import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
 import com.rommies.controller.ListingController;
@@ -35,6 +36,7 @@ class ListingControllerTest {
   @Autowired MockMvc mockMvc;
   @MockitoBean ListingService listingService;   // @MockitoBean on Spring Boot 3.4+
   @MockitoBean UserRepository userRepository;
+  @MockitoBean FirebaseIdentityProvider firebaseIdentityProvider;
 
   private static final String VALID_JSON = """
       {"title":"Room in Smouha","longitude":29.9187,"latitude":31.2001,"price":3500,

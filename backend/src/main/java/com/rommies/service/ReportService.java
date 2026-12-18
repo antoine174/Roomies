@@ -33,19 +33,22 @@ public class ReportService {
     private final ListingRepository listingRepository;
     private final CommentRepository commentRepository;
     private final ReportRateLimitRepository reportRateLimitRepository;
+    private final AlertEvaluationService alertEvaluationService;
 
     public ReportService(
             ReportRepository reportRepository,
             UserRepository userRepository,
             ListingRepository listingRepository,
             CommentRepository commentRepository,
-            ReportRateLimitRepository reportRateLimitRepository
+            ReportRateLimitRepository reportRateLimitRepository,
+            AlertEvaluationService alertEvaluationService
     ) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
         this.commentRepository = commentRepository;
         this.reportRateLimitRepository = reportRateLimitRepository;
+        this.alertEvaluationService = alertEvaluationService;
     }
 
     @Transactional
@@ -91,6 +94,7 @@ public class ReportService {
             throw exception;
         }
 
+        alertEvaluationService.evaluateReport(saved);
         return new ReportSubmissionResponseDto(saved.getId(), saved.getCreatedAt());
     }
 

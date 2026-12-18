@@ -5,6 +5,7 @@ import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingType;
+import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.FavoriteService;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class FavoriteControllerTest {
     @Autowired MockMvc mockMvc;
     @MockitoBean FavoriteService favoriteService;
     @MockitoBean UserRepository userRepository;
+    @MockitoBean FirebaseIdentityProvider firebaseIdentityProvider;
 
     private final AuthenticationDto authDto = new AuthenticationDto("seeker@example.com", "uid_seeker");
     private final Authentication authToken =

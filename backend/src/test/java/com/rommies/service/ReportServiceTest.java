@@ -39,6 +39,7 @@ class ReportServiceTest {
     private ListingRepository listingRepository;
     private CommentRepository commentRepository;
     private ReportRateLimitRepository reportRateLimitRepository;
+    private AlertEvaluationService alertEvaluationService;
     private ReportService reportService;
     private final AuthenticationDto auth = new AuthenticationDto("reporter@example.com", "reporter-uid");
     private final User reporter = new User(1L, "reporter-uid", "reporter", "reporter@example.com", null, null, null);
@@ -50,8 +51,10 @@ class ReportServiceTest {
         listingRepository = mock(ListingRepository.class);
         commentRepository = mock(CommentRepository.class);
         reportRateLimitRepository = mock(ReportRateLimitRepository.class);
+        alertEvaluationService = mock(AlertEvaluationService.class);
         reportService = new ReportService(
-                reportRepository, userRepository, listingRepository, commentRepository, reportRateLimitRepository);
+                reportRepository, userRepository, listingRepository, commentRepository,
+                reportRateLimitRepository, alertEvaluationService);
 
         when(userRepository.findByFirebaseUid("reporter-uid")).thenReturn(Optional.of(reporter));
         when(reportRateLimitRepository.tryConsume(1L)).thenReturn(true);
@@ -84,6 +87,7 @@ class ReportServiceTest {
                         && report.getTargetType() == ReportTargetType.LISTING
                         && report.getTargetId().equals(8L)
                         && report.getStatus() == ReportStatus.PENDING));
+        verify(alertEvaluationService).evaluateReport(any(Report.class));
     }
 
     @Test

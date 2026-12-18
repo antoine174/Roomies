@@ -73,7 +73,7 @@ public class CommentService {
     private Listing requireApprovedListing(Long listingId) {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
-        if (listing.getStatus() != ListingStatus.APPROVED) {
+        if (listing.getStatus() != ListingStatus.APPROVED || listing.isHiddenByBan()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
         return listing;

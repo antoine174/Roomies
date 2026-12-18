@@ -1,10 +1,12 @@
 package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.ApiErrorResponse;
 import com.rommies.dto.SignupRequestDto;
 import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.Habits;
 import com.rommies.entity.User;
+import com.rommies.enums.AccountStatus;
 import com.rommies.enums.Role;
 import com.rommies.repository.HabitsRepository;
 import com.rommies.repository.UserRepository;
@@ -33,6 +35,9 @@ public class UserService {
         User user = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).orElse(null);
 
         if (user != null) {
+            if (user.getAccountStatus() != AccountStatus.ACTIVE) {
+                return accountBannedResponse();
+            }
             UserResponseDto userResponse = new UserResponseDto(
                     user.getId(), user.getUsername(), user.getEmail(), user.getRole());
             return ResponseEntity.ok(userResponse);
@@ -52,7 +57,11 @@ public class UserService {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("Invalid role. Allowed roles are LISTER or SEEKER.");
         }
-        if (userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).isPresent()) {
+        Optional<User> existingUser = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid());
+        if (existingUser.isPresent() && existingUser.get().getAccountStatus() != AccountStatus.ACTIVE) {
+            return accountBannedResponse();
+        }
+        if (existingUser.isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("Account already exists. Please sign in instead.");
         }
@@ -70,6 +79,11 @@ public class UserService {
                 savedUser.getRole()
         );
         return ResponseEntity.ok(userResponse);
+    }
+
+    private ResponseEntity<ApiErrorResponse> accountBannedResponse() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiErrorResponse("ACCOUNT_BANNED", "Account is unavailable."));
     }
 
     public ResponseEntity<?> getCurrentUserHabits(AuthenticationDto authenticationDto) {

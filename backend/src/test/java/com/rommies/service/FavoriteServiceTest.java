@@ -189,6 +189,21 @@ class FavoriteServiceTest {
     }
 
     @Test
+    void saveFavorite_throwsNotFound_whenListingWasHiddenByBan() {
+        Listing hidden = new Listing();
+        hidden.setListId(3L);
+        hidden.setStatus(ListingStatus.APPROVED);
+        hidden.setHiddenByBan(true);
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+        when(favoriteRepository.findById(3L)).thenReturn(Optional.of(hidden));
+
+        assertThatThrownBy(() -> favoriteService.saveFavorite(authDto, 3L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void deleteFavorite_deletesWhenPresent() {
         Listing listing = new Listing();
         listing.setListId(1L);
