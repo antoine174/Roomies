@@ -31,6 +31,11 @@ public class UserController {
         return userService.signup(authenticationDto, signupRequest);
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<?> getCurrentUser(@AuthenticationPrincipal AuthenticationDto authenticationDto) {
+        return userService.getCurrentUser(authenticationDto);
+    }
+
     @GetMapping("/habits")
     public ResponseEntity<?> getCurrentUserHabits(@AuthenticationPrincipal AuthenticationDto authenticationDto) {
         return userService.getCurrentUserHabits(authenticationDto);

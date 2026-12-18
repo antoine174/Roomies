@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { ListingCardDto } from '../types/listing'
+import ListingRatingBadge from './ListingRatingBadge'
 import ReportAction from './ReportAction'
 import { formatGender, formatType } from '../utils/listingFormat'
 
@@ -86,6 +87,11 @@ export default function ListingCard({
         <h2 className="listing-card-title">{item.title}</h2>
 
         <div className="listing-card-meta">
+          <ListingRatingBadge
+            averageRating={item.averageRating}
+            ratingCount={item.ratingCount}
+            size="sm"
+          />
           {item.beds !== null && <span className="mono-caption">{item.beds} beds</span>}
           {item.availableFrom && (
             <span className="mono-caption">From {item.availableFrom}</span>

@@ -1,7 +1,10 @@
 import type { ReactNode, RefObject } from 'react'
 import type { ListingDetailsDto } from '../types/listing'
+import type { ListingRatingSummaryDto } from '../types/rating'
 import { Link } from 'react-router-dom'
 import ListingComments from './ListingComments'
+import ListingRatingBadge from './ListingRatingBadge'
+import ListingRatingSection from './ListingRatingSection'
 import ReportAction from './ReportAction'
 import { formatGender, formatType } from '../utils/listingFormat'
 
@@ -11,6 +14,7 @@ interface ListingDetailsPanelProps {
   isFavorited: boolean
   favoriteBusy?: boolean
   onToggleFavorite: (id: number) => void
+  onRatingUpdated?: (summary: ListingRatingSummaryDto) => void
   onClose: () => void
   panelRef?: RefObject<HTMLElement | null>
   children?: ReactNode
@@ -22,6 +26,7 @@ export default function ListingDetailsPanel({
   isFavorited,
   favoriteBusy = false,
   onToggleFavorite,
+  onRatingUpdated,
   onClose,
   panelRef,
   children,
@@ -44,9 +49,17 @@ export default function ListingDetailsPanel({
                     'LISTING DETAILS'}
                 </span>
                 <h2 className="details-title">{details.title}</h2>
-                {details.addressDetails && (
-                  <p className="details-address">{details.addressDetails}</p>
-                )}
+                <div className="details-sub-meta">
+                  {details.addressDetails && (
+                    <p className="details-address">{details.addressDetails}</p>
+                  )}
+                  <ListingRatingBadge
+                    averageRating={details.averageRating}
+                    ratingCount={details.ratingCount}
+                    showEmpty
+                    size="sm"
+                  />
+                </div>
               </div>
 
               <div className="details-head-actions">
@@ -138,6 +151,12 @@ export default function ListingDetailsPanel({
             )}
 
             {children}
+            <ListingRatingSection
+              listingId={details.id}
+              initialAverageRating={details.averageRating}
+              initialRatingCount={details.ratingCount}
+              onRatingUpdated={onRatingUpdated}
+            />
             <ListingComments listingId={details.id} />
           </>
         )

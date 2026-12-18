@@ -5,6 +5,7 @@ import ListingCard from '../components/ListingCard'
 import ListingDetailsPanel from '../components/ListingDetailsPanel'
 import { deleteFavorite, getFavoriteDetails, getFavorites } from '../api/favoriteApi'
 import type { ListingCardDto, ListingDetailsDto, PageResponse } from '../types/listing'
+import type { ListingRatingSummaryDto } from '../types/rating'
 
 const PAGE_SIZE = 12
 
@@ -57,6 +58,34 @@ export default function FavoritesPage() {
     } finally {
       setLoadingDetails(false)
     }
+  }
+
+  function handleRatingUpdated(summary: ListingRatingSummaryDto) {
+    setDetails(prev =>
+      prev && prev.id === summary.listingId
+        ? {
+            ...prev,
+            averageRating: summary.averageRating,
+            ratingCount: summary.ratingCount,
+          }
+        : prev
+    )
+    setPageData(prev =>
+      prev
+        ? {
+            ...prev,
+            content: prev.content.map(card =>
+              card.id === summary.listingId
+                ? {
+                    ...card,
+                    averageRating: summary.averageRating,
+                    ratingCount: summary.ratingCount,
+                  }
+                : card
+            ),
+          }
+        : prev
+    )
   }
 
   async function handleRemoveFavorite(id: number) {
@@ -185,6 +214,7 @@ export default function FavoritesPage() {
           isFavorited={true}
           favoriteBusy={details !== null && busyId === details.id}
           onToggleFavorite={id => void handleRemoveFavorite(id)}
+          onRatingUpdated={handleRatingUpdated}
           onClose={() => setDetails(null)}
         />
       </main>

@@ -38,9 +38,7 @@ public class UserService {
             if (user.getAccountStatus() != AccountStatus.ACTIVE) {
                 return accountBannedResponse();
             }
-            UserResponseDto userResponse = new UserResponseDto(
-                    user.getId(), user.getUsername(), user.getEmail(), user.getRole());
-            return ResponseEntity.ok(userResponse);
+            return ResponseEntity.ok(toUserResponse(user));
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
         }
@@ -71,14 +69,33 @@ public class UserService {
         newUser.setEmail(authenticationDto.getEmail());
         newUser.setUsername(authenticationDto.getEmail().split("@")[0]);
         newUser.setRole(targetRole);
+        newUser.setVerified(false);
         User savedUser = userRepository.save(newUser);
-        UserResponseDto userResponse = new UserResponseDto(
-                savedUser.getId(),
-                savedUser.getUsername(),
-                savedUser.getEmail(),
-                savedUser.getRole()
+        return ResponseEntity.ok(toUserResponse(savedUser));
+    }
+
+    public ResponseEntity<?> getCurrentUser(AuthenticationDto authenticationDto) {
+        if (authenticationDto == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
+        User user = userRepository.findByFirebaseUid(authenticationDto.getFirebaseUid()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
+        }
+        if (user.getAccountStatus() != AccountStatus.ACTIVE) {
+            return accountBannedResponse();
+        }
+        return ResponseEntity.ok(toUserResponse(user));
+    }
+
+    private UserResponseDto toUserResponse(User user) {
+        return new UserResponseDto(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getRole(),
+                user.isVerified()
         );
-        return ResponseEntity.ok(userResponse);
     }
 
     private ResponseEntity<ApiErrorResponse> accountBannedResponse() {
@@ -132,9 +149,7 @@ public class UserService {
         User user = userRepository.findById(id).orElse(null);
 
         if (user != null) {
-            UserResponseDto userResponse = new UserResponseDto(
-                    user.getId(), user.getUsername(), user.getEmail(), user.getRole());
-            return ResponseEntity.ok(userResponse);
+            return ResponseEntity.ok(toUserResponse(user));
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
         }

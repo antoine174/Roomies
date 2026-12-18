@@ -7,11 +7,13 @@ import HomePage from './pages/HomePage'
 import ExploreMapPage from './pages/ExploreMapPage'
 import FavoritesPage from './pages/FavoritesPage'
 import UploadListingPage from './pages/UploadListingPage'
+import ListerVerificationPage from './pages/ListerVerificationPage'
 import ProfilePage from './pages/ProfilePage'
 import BookingsPage from './pages/BookingsPage'
 import AdminListingsPage from './pages/AdminListingsPage'
 import AdminAlertsPage from './pages/AdminAlertsPage'
 import AdminAlertDetailPage from './pages/AdminAlertDetailPage'
+import AdminVerificationPage from './pages/AdminVerificationPage'
 import PublicProfilePage from './pages/PublicProfilePage'
 import MyListings from './pages/MyListings'
 
@@ -41,6 +43,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminAlertDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/verifications"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminVerificationPage />
               </ProtectedRoute>
             }
           />
@@ -76,6 +86,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['LISTER']}>
                 <UploadListingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/verify-identity"
+            element={
+              <ProtectedRoute allowedRoles={['LISTER']}>
+                <ListerVerificationPage />
               </ProtectedRoute>
             }
           />

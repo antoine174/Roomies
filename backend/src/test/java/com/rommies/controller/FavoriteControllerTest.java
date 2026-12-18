@@ -54,7 +54,7 @@ class FavoriteControllerTest {
         ListingCardDto card = new ListingCardDto(
                 1L, "Shared room", BigDecimal.valueOf(2500), 2, 2, 2, true,
                 LocalDate.of(2026, 12, 1), ListingType.SHARED_ROOM, GenderRestriction.ANY,
-                "Alexandria", "Camp Caesar", "https://res.cloudinary.com/demo/image/upload/a.jpg", 2L);
+                "Alexandria", "Camp Caesar", "https://res.cloudinary.com/demo/image/upload/a.jpg", 2L, null, 0L);
         when(favoriteService.getFavoriteListings(eq(authDto), eq(0), eq(12)))
                 .thenReturn(new PageImpl<>(List.of(card), PageRequest.of(0, 12), 1));
 
@@ -82,7 +82,7 @@ class FavoriteControllerTest {
                 1L, "Shared room", BigDecimal.valueOf(2500), 2, 2, 2, true,
                 LocalDate.of(2026, 12, 1), ListingType.SHARED_ROOM, GenderRestriction.ANY,
                 "No smoking", "Camp Caesar", BigDecimal.valueOf(29.9187), BigDecimal.valueOf(31.2001),
-                "Alexandria", "Camp Caesar", List.of("https://res.cloudinary.com/demo/image/upload/a.jpg"), 2L);
+                "Alexandria", "Camp Caesar", List.of("https://res.cloudinary.com/demo/image/upload/a.jpg"), 2L, null, 0L);
         when(favoriteService.getFavoriteListingDetails(eq(authDto), eq(1L))).thenReturn(details);
 
         mockMvc.perform(get("/users/favorites/1").with(authentication(authToken)))

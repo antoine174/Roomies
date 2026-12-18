@@ -3,10 +3,13 @@ package com.rommies.repository;
 import com.rommies.dto.AdminListingRow;
 import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.ListingFilterDto;
 import com.rommies.dto.MapListingRow;
 import com.rommies.dto.MyListingRow;
 import com.rommies.entity.Listing;
+import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
+import com.rommies.enums.ListingType;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +20,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,6 +44,61 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
       and l.hiddenByBan = false
     """)
     Page<ListingCardRow> findHomeListings(Pageable pageable);
+
+    default Page<ListingCardRow> findFilteredListings(ListingFilterDto filter, Pageable pageable) {
+        return findFilteredListingsQuery(
+                filter.getMinPrice(),
+                filter.getMaxPrice(),
+                filter.getAreaId(),
+                filter.getType(),
+                filter.getMinBeds(),
+                filter.getMoveInDate(),
+                filter.getGenderRestriction(),
+                pageable
+        );
+    }
+
+    @Query(value = """
+    select new com.rommies.dto.ListingCardRow(
+        l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
+        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format, l.listUserId)
+    from Listing l
+    left join Area a on a.id = l.areaId
+    left join Governate g on g.id = a.governateId
+    left join ListingMedia m on m.listId = l.listId and m.cover = true
+    where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
+      and (:minPrice is null or l.price >= :minPrice)
+      and (:maxPrice is null or l.price <= :maxPrice)
+      and (:areaId is null or l.areaId = :areaId)
+      and (:type is null or l.type = :type)
+      and (:minBeds is null or l.beds >= :minBeds)
+      and (:moveInDate is null or l.availableFrom <= :moveInDate)
+      and (:genderRestriction is null or l.genderRestriction = :genderRestriction)
+    order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
+    """,
+    countQuery = """
+    select count(l) from Listing l
+    where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
+      and (:minPrice is null or l.price >= :minPrice)
+      and (:maxPrice is null or l.price <= :maxPrice)
+      and (:areaId is null or l.areaId = :areaId)
+      and (:type is null or l.type = :type)
+      and (:minBeds is null or l.beds >= :minBeds)
+      and (:moveInDate is null or l.availableFrom <= :moveInDate)
+      and (:genderRestriction is null or l.genderRestriction = :genderRestriction)
+    """)
+    Page<ListingCardRow> findFilteredListingsQuery(
+            @Param("minPrice") BigDecimal minPrice,
+            @Param("maxPrice") BigDecimal maxPrice,
+            @Param("areaId") Long areaId,
+            @Param("type") ListingType type,
+            @Param("minBeds") Integer minBeds,
+            @Param("moveInDate") LocalDate moveInDate,
+            @Param("genderRestriction") GenderRestriction genderRestriction,
+            Pageable pageable
+    );
 
     @Query("""
     select new com.rommies.dto.ListingDetailsRow(
@@ -247,4 +306,5 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
         Page<MyListingRow> findByLister(@Param("userId") Long userId,
                                         @Param("status") String status,
                                         Pageable pageable);
+}
 }
