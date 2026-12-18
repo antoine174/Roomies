@@ -2,9 +2,11 @@ package com.rommies.dto;
 
 import com.rommies.enums.AlertSeverity;
 import com.rommies.enums.ReportTargetType;
+import com.rommies.enums.Role;
 import com.rommies.enums.ScamAlertStatus;
 
 import java.time.Instant;
+import java.util.List;
 
 public record ScamAlertDetailDto(
         Long id,
@@ -21,6 +23,11 @@ public record ScamAlertDetailDto(
         Instant createdAt,
         Instant updatedAt,
         AlertTargetSnapshotDto targetSnapshot,
-        long reporterCount
+        Role targetOwnerRole,
+        long priorAlertCount,
+        long reporterCount,
+        List<LinkedAlertReportDto> linkedReports,
+        String resolutionAction,
+        Integer hiddenListingsCount
 ) {
 }

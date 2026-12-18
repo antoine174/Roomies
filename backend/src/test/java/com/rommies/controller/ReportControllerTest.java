@@ -2,6 +2,7 @@ package com.rommies.controller;
 
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.ReportSubmissionResponseDto;
+import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ReportService;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,9 @@ class ReportControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
+
+    @MockitoBean
+    private FirebaseIdentityProvider firebaseIdentityProvider;
 
     private final AuthenticationDto authDto = new AuthenticationDto("reporter@example.com", "reporter-uid");
     private final Authentication authToken =
