@@ -2,6 +2,11 @@ package com.rommies.service;
 
 import com.rommies.dto.ScamAlertSeverityCountDto;
 import com.rommies.dto.ScamAlertStatusCountDto;
+import com.rommies.dto.LinkedAlertReportDto;
+import com.rommies.enums.ReportReasonCategory;
+import com.rommies.enums.ReportStatus;
+import com.rommies.enums.Role;
+import com.rommies.repository.ReportRepository;
 import com.rommies.entity.ScamAlert;
 import com.rommies.entity.User;
 import com.rommies.enums.AlertSeverity;
@@ -24,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -35,17 +41,24 @@ class ScamAlertQueryServiceTest {
 
     private ScamAlertRepository scamAlertRepository;
     private UserRepository userRepository;
+    private ReportRepository reportRepository;
+    private ListingRepository listingRepository;
+    private CommentRepository commentRepository;
     private ScamAlertQueryService service;
 
     @BeforeEach
     void setUp() {
         scamAlertRepository = mock(ScamAlertRepository.class);
         userRepository = mock(UserRepository.class);
+        reportRepository = mock(ReportRepository.class);
+        listingRepository = mock(ListingRepository.class);
+        commentRepository = mock(CommentRepository.class);
         service = new ScamAlertQueryService(
                 scamAlertRepository,
                 userRepository,
-                mock(ListingRepository.class),
-                mock(CommentRepository.class));
+                listingRepository,
+                commentRepository,
+                reportRepository);
     }
 
     @Test
@@ -104,15 +117,24 @@ class ScamAlertQueryServiceTest {
         User user = new User();
         user.setId(42L);
         user.setUsername("reported-user");
+        user.setRole(Role.SEEKER);
         when(scamAlertRepository.findById(5L)).thenReturn(Optional.of(alert));
         when(userRepository.findById(42L)).thenReturn(Optional.of(user));
         when(scamAlertRepository.countDistinctReportersByAlertId(5L)).thenReturn(3L);
+        when(scamAlertRepository.countByTargetOwnerIdAndIdNot(42L, 5L)).thenReturn(2L);
+        when(reportRepository.findLinkedReportsByAlertId(5L)).thenReturn(List.of(
+                new LinkedAlertReportDto(
+                        20L, 17L, "reporter", ReportReasonCategory.SPAM,
+                        "Promotional spam", ReportStatus.LINKED_TO_ALERT, createdAt)));
 
         var detail = service.getAlert(5L);
 
         assertEquals("reported-user", detail.targetSnapshot().displayName());
         assertEquals("reported-user", detail.targetSnapshot().ownerDisplayName());
+        assertEquals(2L, detail.priorAlertCount());
         assertEquals(3L, detail.reporterCount());
+        assertEquals(Role.SEEKER, detail.targetOwnerRole());
+        assertEquals(20L, detail.linkedReports().get(0).reportId());
     }
 
     @Test
@@ -122,5 +144,26 @@ class ScamAlertQueryServiceTest {
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> service.getAlert(99L));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test
+    void detailReturnsMissingTargetSnapshotWhenListingWasDeleted() {
+        ScamAlert alert = new ScamAlert();
+        alert.setId(6L);
+        alert.setTargetType(ReportTargetType.LISTING);
+        alert.setTargetId(88L);
+        alert.setTargetOwnerId(42L);
+        alert.setSeverity(AlertSeverity.HIGH);
+        alert.setTriggerReason("SCAM_SUSPECTED");
+        alert.setReportCount(1);
+        alert.setStatus(ScamAlertStatus.OPEN);
+        when(scamAlertRepository.findById(6L)).thenReturn(Optional.of(alert));
+        when(userRepository.findById(42L)).thenReturn(Optional.empty());
+
+        var detail = service.getAlert(6L);
+
+        assertNull(detail.targetSnapshot().displayName());
+        assertNull(detail.targetOwnerRole());
+        assertEquals(List.of(), detail.linkedReports());
     }
 }

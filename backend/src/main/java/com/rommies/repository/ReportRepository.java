@@ -1,10 +1,12 @@
 package com.rommies.repository;
 
 import com.rommies.entity.Report;
+import com.rommies.dto.LinkedAlertReportDto;
 import com.rommies.enums.ReportReasonCategory;
 import com.rommies.enums.ReportStatus;
 import com.rommies.enums.ReportTargetType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -49,4 +51,23 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             @Param("createdAt") Instant createdAt,
             @Param("reasonCategory") ReportReasonCategory reasonCategory
     );
+
+    @Query("""
+            select new com.rommies.dto.LinkedAlertReportDto(
+                r.id, r.reporterId, u.username, r.reasonCategory, r.details, r.status, r.createdAt)
+            from ScamAlert a
+            join a.reports r
+            join User u on u.id = r.reporterId
+            where a.id = :alertId
+            order by r.createdAt desc, r.id desc
+            """)
+    List<LinkedAlertReportDto> findLinkedReportsByAlertId(@Param("alertId") Long alertId);
+
+    @Modifying
+    @Query(value = """
+            update reports
+            set status = 'DISMISSED', updated_at = CURRENT_TIMESTAMP
+            where id in (select report_id from scam_alert_reports where alert_id = :alertId)
+            """, nativeQuery = true)
+    int dismissLinkedReports(@Param("alertId") Long alertId);
 }

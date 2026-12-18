@@ -1,6 +1,8 @@
 import { apiRequest } from './client'
 import type {
   AdminAlertsQuery,
+  AlertRejectionResponse,
+  RejectScamAlertRequest,
   ScamAlertDetail,
   ScamAlertPage,
   ScamAlertSummary,
@@ -28,4 +30,15 @@ export function getAdminAlertSummary(): Promise<ScamAlertSummary> {
 /** GET /api/admin/alerts/{id} */
 export function getAdminAlert(id: number): Promise<ScamAlertDetail> {
   return apiRequest<ScamAlertDetail>(`/api/admin/alerts/${id}`)
+}
+
+/** POST /api/admin/alerts/{id}/reject */
+export function rejectAdminAlert(
+  id: number,
+  request: RejectScamAlertRequest
+): Promise<AlertRejectionResponse> {
+  return apiRequest<AlertRejectionResponse>(`/api/admin/alerts/${id}/reject`, {
+    method: 'POST',
+    body: request,
+  })
 }

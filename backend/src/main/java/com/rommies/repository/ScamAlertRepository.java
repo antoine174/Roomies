@@ -6,9 +6,11 @@ import com.rommies.dto.ScamAlertStatusCountDto;
 import com.rommies.enums.AlertSeverity;
 import com.rommies.enums.ReportTargetType;
 import com.rommies.enums.ScamAlertStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,6 +19,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ScamAlertRepository extends JpaRepository<ScamAlert, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from ScamAlert a where a.id = :id")
+    Optional<ScamAlert> findByIdForUpdate(@Param("id") Long id);
 
     Optional<ScamAlert> findFirstByTargetTypeAndTargetIdAndStatusIn(
             ReportTargetType targetType,
@@ -89,4 +95,6 @@ public interface ScamAlertRepository extends JpaRepository<ScamAlert, Long> {
             where a.id = :alertId
             """)
     long countDistinctReportersByAlertId(@Param("alertId") Long alertId);
+
+    long countByTargetOwnerIdAndIdNot(Long targetOwnerId, Long alertId);
 }

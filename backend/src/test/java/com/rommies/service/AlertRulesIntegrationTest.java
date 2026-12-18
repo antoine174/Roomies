@@ -3,6 +3,9 @@ package com.rommies.service;
 import com.rommies.entity.Report;
 import com.rommies.entity.ScamAlert;
 import com.rommies.entity.User;
+import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.RejectScamAlertRequestDto;
+import com.rommies.enums.AlertRejectionReason;
 import com.rommies.enums.AlertSeverity;
 import com.rommies.enums.ReportReasonCategory;
 import com.rommies.enums.ReportStatus;
@@ -10,6 +13,7 @@ import com.rommies.enums.ReportTargetType;
 import com.rommies.enums.Role;
 import com.rommies.enums.ScamAlertStatus;
 import com.rommies.repository.ReportRepository;
+import com.rommies.repository.ModerationAuditLogRepository;
 import com.rommies.repository.ScamAlertRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -17,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -40,10 +45,16 @@ class AlertRulesIntegrationTest {
     private AlertEvaluationService alertEvaluationService;
 
     @Autowired
+    private AlertModerationService alertModerationService;
+
+    @Autowired
     private ReportRepository reportRepository;
 
     @Autowired
     private ScamAlertRepository scamAlertRepository;
+
+    @Autowired
+    private ModerationAuditLogRepository moderationAuditLogRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -141,6 +152,47 @@ class AlertRulesIntegrationTest {
         assertEquals(ScamAlertStatus.OPEN, replacementAlert.getStatus());
         assertEquals(AlertSeverity.HIGH, replacementAlert.getSeverity());
         assertEquals(ReportStatus.LINKED_TO_ALERT, newScamReport.getStatus());
+    }
+
+    @Test
+    void rejectingAlertPersistsAlertReportAndAuditChangesTogether() {
+        User admin = createUser();
+        admin.setRole(Role.ADMIN);
+        admin = userRepository.saveAndFlush(admin);
+        User owner = createUser();
+        Report linkedReport = createReport(
+                createUser(), owner, System.nanoTime(), ReportReasonCategory.SPAM);
+        linkedReport.setStatus(ReportStatus.LINKED_TO_ALERT);
+        reportRepository.saveAndFlush(linkedReport);
+
+        ScamAlert alert = new ScamAlert();
+        alert.setTargetType(ReportTargetType.LISTING);
+        alert.setTargetId(linkedReport.getTargetId());
+        alert.setTargetOwnerId(owner.getId());
+        alert.setSeverity(AlertSeverity.MEDIUM);
+        alert.setTriggerReason("REPORT_VOLUME_THRESHOLD");
+        alert.setReportCount(1);
+        alert.setStatus(ScamAlertStatus.UNDER_REVIEW);
+        alert.setReports(new LinkedHashSet<>(List.of(linkedReport)));
+        alert = scamAlertRepository.saveAndFlush(alert);
+
+        alertModerationService.rejectAlert(
+                alert.getId(),
+                new AuthenticationDto(admin.getEmail(), admin.getFirebaseUid()),
+                new RejectScamAlertRequestDto(AlertRejectionReason.NO_VIOLATION, "No policy violation"));
+
+        ScamAlert persistedAlert = scamAlertRepository.findById(alert.getId()).orElseThrow();
+        String reportStatus = jdbcTemplate.queryForObject(
+                "select status from reports where id = ?", String.class, linkedReport.getId());
+        var auditPage = moderationAuditLogRepository.findByAlertId(alert.getId(), PageRequest.of(0, 10));
+
+        assertEquals(ScamAlertStatus.REJECTED, persistedAlert.getStatus());
+        assertEquals(admin.getId(), persistedAlert.getReviewedBy());
+        assertEquals("NO_VIOLATION: No policy violation", persistedAlert.getReviewNote());
+        assertEquals(ReportStatus.DISMISSED.name(), reportStatus);
+        assertEquals(1, auditPage.getTotalElements());
+        assertEquals("ALERT_REJECTED", auditPage.getContent().get(0).getActionType());
+        assertEquals("NO_VIOLATION", auditPage.getContent().get(0).getReason());
     }
 
     private User createUser() {
