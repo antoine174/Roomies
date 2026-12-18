@@ -131,4 +131,31 @@ class VerificationStorageServiceTest {
                 .doesNotThrowAnyException();
         verify(uploader, never()).upload(any(), anyMap());
     }
+
+    @Test
+    void generateSignedPreviewUrl_producesSignedAuthenticatedHttpsUrl() {
+        Cloudinary realCloudinary = new Cloudinary("cloudinary://123456:testsecret@demo");
+        VerificationStorageService realService = new VerificationStorageService(realCloudinary);
+
+        String url = realService.generateSignedPreviewUrl("verification/42/id-uuid");
+
+        assertThat(url).startsWith("https://res.cloudinary.com/demo/image/authenticated/");
+        assertThat(url).contains("/s--");
+        assertThat(java.net.URI.create(url).getPath()).endsWith("/verification/42/id-uuid");
+    }
+
+    @Test
+    void generateSignedPreviewUrl_rejectsBlankNullAndInvalidPrefixes() {
+        assertThatThrownBy(() -> service.generateSignedPreviewUrl(null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.generateSignedPreviewUrl("   "))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.generateSignedPreviewUrl("listings/42/public-photo"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.generateSignedPreviewUrl("verification/"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.generateSignedPreviewUrl("verification/../secret/file"))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(cloudinary);
+    }
 }
