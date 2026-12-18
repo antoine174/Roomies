@@ -6,6 +6,7 @@ import type {
   ListingDetailsDto,
   ListingMapFilters,
   ListingResponse,
+  ListingSearchFilters,
   MapListingDto,
   PageResponse,
   SaveMediaRequest,
@@ -19,9 +20,41 @@ const MAX_VIDEO_BYTES = 100 * 1024 * 1024
  * Talks to backend ListingController (/listings) & ListingMediaController (/listings/{id}/...)
  */
 
-/** GET /listings?page={page}&size={size} */
-export function getListings(page = 0, size = 12): Promise<PageResponse<ListingCardDto>> {
-  return apiRequest<PageResponse<ListingCardDto>>(`/listings?page=${page}&size=${size}`)
+/** GET /listings?page={page}&size={size}&... */
+export function getListings(
+  page = 0,
+  size = 12,
+  filters?: ListingSearchFilters
+): Promise<PageResponse<ListingCardDto>> {
+  const params = new URLSearchParams()
+  params.set('page', String(page))
+  params.set('size', String(size))
+
+  if (filters) {
+    if (filters.minPrice !== undefined) {
+      params.set('minPrice', String(filters.minPrice))
+    }
+    if (filters.maxPrice !== undefined) {
+      params.set('maxPrice', String(filters.maxPrice))
+    }
+    if (filters.areaId !== undefined) {
+      params.set('areaId', String(filters.areaId))
+    }
+    if (filters.type) {
+      params.set('type', filters.type)
+    }
+    if (filters.minBeds !== undefined) {
+      params.set('minBeds', String(filters.minBeds))
+    }
+    if (filters.moveInDate) {
+      params.set('moveInDate', filters.moveInDate)
+    }
+    if (filters.genderRestriction) {
+      params.set('genderRestriction', filters.genderRestriction)
+    }
+  }
+
+  return apiRequest<PageResponse<ListingCardDto>>(`/listings?${params.toString()}`)
 }
 
 /** GET /listings/{id} */

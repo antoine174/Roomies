@@ -3,6 +3,7 @@ package com.rommies.controller;
 import com.rommies.dto.CreateListingRequest;
 import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingDetailsDto;
+import com.rommies.dto.ListingFilterDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.dto.MapListingDto;
 import com.rommies.enums.GenderRestriction;
@@ -29,9 +30,8 @@ public class ListingController {
     }
 
     @GetMapping
-    public Page<ListingCardDto> getListings(@RequestParam(defaultValue = "0") int page,
-                                            @RequestParam(defaultValue = "12") int size) {
-        return listingService.getHomeListings(page, size);
+    public Page<ListingCardDto> getListings(ListingFilterDto filterDto) {
+        return listingService.searchListings(filterDto);
     }
 
     @GetMapping("/nearby")

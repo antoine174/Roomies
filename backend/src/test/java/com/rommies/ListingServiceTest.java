@@ -44,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -235,5 +236,128 @@ class ListingServiceTest {
     assertThat(dto.title()).isEqualTo("Room in Smouha");
     assertThat(dto.imageUrls())
             .containsExactly("https://res.cloudinary.com/test-cloud/image/upload/rooms/a1.jpg");
+  }
+
+  // ---------- SCRUM-62: searchListings ----------
+
+  @Test
+  void searchListings_mapsFilteredRowsToCards_andPassesFilterToRepo() {
+    ListingCardRow row = ListingTestData.cardRow(1);
+    ListingFilterDto filter = new ListingFilterDto(
+            BigDecimal.valueOf(2000),
+            BigDecimal.valueOf(4000),
+            2L,
+            ListingType.SHARED_ROOM,
+            2,
+            LocalDate.of(2026, 12, 31),
+            GenderRestriction.ANY,
+            0,
+            12
+    );
+    when(listingRepository.findFilteredListings(any(ListingFilterDto.class), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(row)));
+
+    Page<ListingCardDto> result = listingService.searchListings(filter);
+
+    assertThat(result.getContent()).hasSize(1);
+    assertThat(result.getContent().get(0).id()).isEqualTo(row.id());
+    assertThat(result.getContent().get(0).coverUrl())
+            .isEqualTo("https://res.cloudinary.com/test-cloud/image/upload/rooms/a1.jpg");
+
+    ArgumentCaptor<ListingFilterDto> filterCaptor = ArgumentCaptor.forClass(ListingFilterDto.class);
+    ArgumentCaptor<Pageable> pageCaptor = ArgumentCaptor.forClass(Pageable.class);
+    verify(listingRepository).findFilteredListings(filterCaptor.capture(), pageCaptor.capture());
+    assertThat(filterCaptor.getValue()).isSameAs(filter);
+    assertThat(pageCaptor.getValue().getPageNumber()).isEqualTo(0);
+    assertThat(pageCaptor.getValue().getPageSize()).isEqualTo(12);
+  }
+
+  @Test
+  void searchListings_usesDefaultPagination_whenFilterIsNull() {
+    when(listingRepository.findFilteredListings(any(ListingFilterDto.class), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
+
+    listingService.searchListings(null);
+
+    ArgumentCaptor<Pageable> pageCaptor = ArgumentCaptor.forClass(Pageable.class);
+    verify(listingRepository).findFilteredListings(any(ListingFilterDto.class), pageCaptor.capture());
+    assertThat(pageCaptor.getValue().getPageNumber()).isEqualTo(0);
+    assertThat(pageCaptor.getValue().getPageSize()).isEqualTo(12);
+  }
+
+  @Test
+  void searchListings_clampsNegativePageAndOversizedSize() {
+    ListingFilterDto filter = new ListingFilterDto();
+    filter.setPage(-3);
+    filter.setSize(200);
+    when(listingRepository.findFilteredListings(any(ListingFilterDto.class), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
+
+    listingService.searchListings(filter);
+
+    ArgumentCaptor<Pageable> pageCaptor = ArgumentCaptor.forClass(Pageable.class);
+    verify(listingRepository).findFilteredListings(any(ListingFilterDto.class), pageCaptor.capture());
+    assertThat(pageCaptor.getValue().getPageNumber()).isZero();
+    assertThat(pageCaptor.getValue().getPageSize()).isEqualTo(50);
+  }
+
+  @Test
+  void searchListings_clampsSizeBelowOneToOne() {
+    ListingFilterDto filter = new ListingFilterDto();
+    filter.setPage(0);
+    filter.setSize(0);
+    when(listingRepository.findFilteredListings(any(ListingFilterDto.class), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
+
+    listingService.searchListings(filter);
+
+    ArgumentCaptor<Pageable> pageCaptor = ArgumentCaptor.forClass(Pageable.class);
+    verify(listingRepository).findFilteredListings(any(ListingFilterDto.class), pageCaptor.capture());
+    assertThat(pageCaptor.getValue().getPageSize()).isEqualTo(1);
+  }
+
+  @Test
+  void searchListings_throwsBadRequest_whenMinPriceGreaterThanMaxPrice() {
+    ListingFilterDto filter = new ListingFilterDto();
+    filter.setMinPrice(BigDecimal.valueOf(6000));
+    filter.setMaxPrice(BigDecimal.valueOf(5000));
+
+    assertThatThrownBy(() -> listingService.searchListings(filter))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    verifyNoInteractions(listingRepository);
+  }
+
+  @Test
+  void searchListings_throwsBadRequest_whenMinPriceIsNegative() {
+    ListingFilterDto filter = new ListingFilterDto();
+    filter.setMinPrice(BigDecimal.valueOf(-100));
+
+    assertThatThrownBy(() -> listingService.searchListings(filter))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    verifyNoInteractions(listingRepository);
+  }
+
+  @Test
+  void searchListings_throwsBadRequest_whenMaxPriceIsNegative() {
+    ListingFilterDto filter = new ListingFilterDto();
+    filter.setMaxPrice(BigDecimal.valueOf(-50));
+
+    assertThatThrownBy(() -> listingService.searchListings(filter))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    verifyNoInteractions(listingRepository);
+  }
+
+  @Test
+  void searchListings_throwsBadRequest_whenMinBedsIsNegative() {
+    ListingFilterDto filter = new ListingFilterDto();
+    filter.setMinBeds(-1);
+
+    assertThatThrownBy(() -> listingService.searchListings(filter))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    verifyNoInteractions(listingRepository);
   }
 }
