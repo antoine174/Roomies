@@ -22,10 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 @Service
 public class AccountBanService {
+
+    private static final List<ScamAlertStatus> ACTIVE_ALERT_STATUSES =
+            List.of(ScamAlertStatus.OPEN, ScamAlertStatus.UNDER_REVIEW);
 
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
@@ -98,16 +103,19 @@ public class AccountBanService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User role cannot be banned");
         }
 
-        ScamAlert alert = null;
+        List<ScamAlert> activeAlerts = scamAlertRepository
+                .findActiveByTargetOwnerIdForUpdate(targetUserId, ACTIVE_ALERT_STATUSES);
+
         Long alertId = request.alertId();
         if (alertId != null) {
-            alert = scamAlertRepository.findByIdForUpdate(alertId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Scam alert not found"));
-            if (!targetUserId.equals(alert.getTargetOwnerId())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Alert does not belong to this user");
-            }
-            if (alert.getStatus() != ScamAlertStatus.OPEN
-                    && alert.getStatus() != ScamAlertStatus.UNDER_REVIEW) {
+            boolean foundActive = activeAlerts.stream()
+                    .anyMatch(activeAlert -> alertId.equals(activeAlert.getId()));
+            if (!foundActive) {
+                ScamAlert requestedAlert = scamAlertRepository.findById(alertId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Scam alert not found"));
+                if (!targetUserId.equals(requestedAlert.getTargetOwnerId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Alert does not belong to this user");
+                }
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Only active alerts can be actioned");
             }
         }
@@ -121,16 +129,26 @@ public class AccountBanService {
         target.setTokenVersion(Math.incrementExact(target.getTokenVersion()));
         userRepository.save(target);
 
-        int hiddenListingCount = listingRepository.hideApprovedListingsByOwnerId(
+        int hiddenListingCount = listingRepository.hideApprovedAndPendingListingsByOwnerId(
                 targetUserId, normalizedReason, bannedAt);
 
-        if (alert != null) {
-            alert.setStatus(ScamAlertStatus.ACTION_TAKEN);
-            alert.setReviewedBy(admin.getId());
-            alert.setReviewNote(normalizedReason);
-            alert.setResolvedAt(bannedAt);
-            scamAlertRepository.save(alert);
-            reportRepository.resolveLinkedReports(alertId);
+        String autoResolvedNote = (alertId != null)
+                ? "Auto-resolved: user banned via alert #" + alertId + " — " + normalizedReason
+                : "Auto-resolved: user banned — " + normalizedReason;
+
+        List<Long> resolvedAlertIds = new ArrayList<>(activeAlerts.size());
+        for (ScamAlert activeAlert : activeAlerts) {
+            boolean isTriggeringAlert = alertId != null && alertId.equals(activeAlert.getId());
+            activeAlert.setStatus(ScamAlertStatus.ACTION_TAKEN);
+            activeAlert.setReviewedBy(admin.getId());
+            activeAlert.setReviewNote(isTriggeringAlert ? normalizedReason : autoResolvedNote);
+            activeAlert.setResolvedAt(bannedAt);
+            resolvedAlertIds.add(activeAlert.getId());
+        }
+
+        if (!resolvedAlertIds.isEmpty()) {
+            scamAlertRepository.saveAll(activeAlerts);
+            reportRepository.resolveLinkedReportsByAlertIds(resolvedAlertIds);
         }
 
         moderationAuditLogRepository.save(new ModerationAuditLog(
@@ -140,7 +158,11 @@ public class AccountBanService {
                 targetUserId,
                 alertId,
                 normalizedReason,
-                Map.of("hiddenListingCount", hiddenListingCount)
+                Map.of(
+                        "hiddenListingCount", hiddenListingCount,
+                        "resolvedAlertCount", resolvedAlertIds.size(),
+                        "resolvedAlertIds", resolvedAlertIds
+                )
         ));
         eventPublisher.publishEvent(new AccountBannedEvent(target.getFirebaseUid()));
 
