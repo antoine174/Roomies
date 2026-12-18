@@ -76,7 +76,7 @@ class AccountBanServiceTest {
 
         when(userRepository.findByFirebaseUid("admin-uid")).thenReturn(Optional.of(admin));
         when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(target));
-        when(scamAlertRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(alert));
+        when(scamAlertRepository.findById(7L)).thenReturn(Optional.of(alert));
         when(listingRepository.hideApprovedListingsByOwnerId(
                 org.mockito.ArgumentMatchers.eq(9L),
                 org.mockito.ArgumentMatchers.eq("Confirmed spam"),
@@ -86,6 +86,10 @@ class AccountBanServiceTest {
 
     @Test
     void seekerBanUpdatesAccountListingsAlertReportsAndAuditLog() {
+        when(scamAlertRepository.findActiveByTargetOwnerIdForUpdate(
+                org.mockito.ArgumentMatchers.eq(9L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.List.of(alert));
+
         var result = service.banAccount(9L, principal,
                 new BanAccountRequestDto(com.rommies.enums.BanDesignation.SPAM, " Confirmed spam ", 7L));
 
@@ -104,8 +108,8 @@ class AccountBanServiceTest {
 
         verify(userRepository).save(target);
         verify(listingRepository).hideApprovedListingsByOwnerId(9L, "Confirmed spam", result.bannedAt());
-        verify(scamAlertRepository).save(alert);
-        verify(reportRepository).resolveLinkedReports(7L);
+        verify(scamAlertRepository).saveAll(java.util.List.of(alert));
+        verify(reportRepository).resolveLinkedReportsByAlertIds(java.util.List.of(7L));
         verify(auditLogRepository).save(argThat(audit ->
                 audit.getActionType().equals("SEEKER_MARKED_SPAM")
                         && audit.getTargetEntityType().equals("ACCOUNT")

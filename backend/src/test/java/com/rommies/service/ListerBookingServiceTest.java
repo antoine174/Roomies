@@ -2,6 +2,7 @@ package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.BookingRequestResponseDto;
+import com.rommies.email.BookingDecisionEvent;
 import com.rommies.entity.BookingRequest;
 import com.rommies.entity.Listing;
 import com.rommies.entity.User;
@@ -12,6 +13,8 @@ import com.rommies.repository.ListingRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,6 +34,7 @@ class ListerBookingServiceTest {
     private BookingRequestRepository bookingRequestRepository;
     private ListingRepository listingRepository;
     private UserRepository userRepository;
+    private ApplicationEventPublisher eventPublisher;
     private ListerBookingService service;
 
     private User seeker;
@@ -42,7 +46,8 @@ class ListerBookingServiceTest {
         bookingRequestRepository = mock(BookingRequestRepository.class);
         listingRepository = mock(ListingRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new ListerBookingService(bookingRequestRepository, listingRepository, userRepository);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        service = new ListerBookingService(bookingRequestRepository, listingRepository, userRepository, eventPublisher);
 
         seeker = new User(3L, "uid_seeker", "student_seeker", "student@rommies.com", Role.SEEKER, null, null);
         lister = new User(2L, "uid_lister", "room_lister", "lister@rommies.com", Role.LISTER, null, null);
@@ -80,6 +85,11 @@ class ListerBookingServiceTest {
         verify(listingRepository).findByIdForUpdate(10L);
         verify(listingRepository).save(listing);
         verify(bookingRequestRepository).save(req);
+
+        ArgumentCaptor<BookingDecisionEvent> eventCaptor = ArgumentCaptor.forClass(BookingDecisionEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().status()).isEqualTo(BookingStatus.ACCEPTED);
+        assertThat(eventCaptor.getValue().seekerEmail()).isEqualTo("student@rommies.com");
     }
 
     @Test
@@ -159,6 +169,11 @@ class ListerBookingServiceTest {
         verify(bookingRequestRepository).findByIdForUpdate(100L);
         verify(listingRepository, never()).save(any());
         verify(bookingRequestRepository).save(req);
+
+        ArgumentCaptor<BookingDecisionEvent> eventCaptor = ArgumentCaptor.forClass(BookingDecisionEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().status()).isEqualTo(BookingStatus.REJECTED);
+        assertThat(eventCaptor.getValue().seekerEmail()).isEqualTo("student@rommies.com");
     }
 
     @Test
