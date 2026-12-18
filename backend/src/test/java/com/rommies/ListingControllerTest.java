@@ -1,5 +1,7 @@
 package com.rommies;
 
+import com.rommies.dto.ListingCardDto;
+import com.rommies.dto.ListingFilterDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.dto.MapListingDto;
 import com.rommies.enums.GenderRestriction;
@@ -9,19 +11,27 @@ import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
 import com.rommies.controller.ListingController;
+import org.mockito.ArgumentCaptor;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -123,5 +133,96 @@ class ListingControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].id").value(2))
         .andExpect(jsonPath("$[0].genderRestriction").value("FEMALE"));
+  }
+
+  // ---------- SCRUM-62: searchListings ----------
+
+  @Test
+  @WithMockUser(username = "7")
+  void getListings_bindsAllFiltersAndReturnsPagedCards() throws Exception {
+    ListingCardDto card = new ListingCardDto(
+        1L, "Shared room near Engineering Faculty", BigDecimal.valueOf(2500), 2, 2,
+        2, true, LocalDate.of(2026, 12, 1), ListingType.SHARED_ROOM, GenderRestriction.ANY,
+        "Alexandria", "Camp Caesar", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 2L
+    );
+    when(listingService.searchListings(any(ListingFilterDto.class)))
+        .thenReturn(new PageImpl<>(List.of(card), PageRequest.of(1, 6), 1));
+
+    mockMvc.perform(get("/listings")
+            .param("minPrice", "2000")
+            .param("maxPrice", "4000")
+            .param("areaId", "1")
+            .param("type", "SHARED_ROOM")
+            .param("minBeds", "2")
+            .param("moveInDate", "2026-12-20")
+            .param("genderRestriction", "ANY")
+            .param("page", "1")
+            .param("size", "6"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(1))
+        .andExpect(jsonPath("$.content[0].title").value("Shared room near Engineering Faculty"))
+        .andExpect(jsonPath("$.content[0].type").value("SHARED_ROOM"));
+
+    ArgumentCaptor<ListingFilterDto> captor = ArgumentCaptor.forClass(ListingFilterDto.class);
+    verify(listingService).searchListings(captor.capture());
+    ListingFilterDto dto = captor.getValue();
+    assertThat(dto.getMinPrice()).isEqualByComparingTo("2000");
+    assertThat(dto.getMaxPrice()).isEqualByComparingTo("4000");
+    assertThat(dto.getAreaId()).isEqualTo(1L);
+    assertThat(dto.getType()).isEqualTo(ListingType.SHARED_ROOM);
+    assertThat(dto.getMinBeds()).isEqualTo(2);
+    assertThat(dto.getMoveInDate()).isEqualTo(LocalDate.of(2026, 12, 20));
+    assertThat(dto.getGenderRestriction()).isEqualTo(GenderRestriction.ANY);
+    assertThat(dto.getPage()).isEqualTo(1);
+    assertThat(dto.getSize()).isEqualTo(6);
+  }
+
+  @Test
+  @WithMockUser(username = "7")
+  void getListings_bindsSingleFilter() throws Exception {
+    when(listingService.searchListings(any(ListingFilterDto.class)))
+        .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 12), 0));
+
+    mockMvc.perform(get("/listings").param("areaId", "2"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty());
+
+    ArgumentCaptor<ListingFilterDto> captor = ArgumentCaptor.forClass(ListingFilterDto.class);
+    verify(listingService).searchListings(captor.capture());
+    ListingFilterDto dto = captor.getValue();
+    assertThat(dto.getAreaId()).isEqualTo(2L);
+    assertThat(dto.getMinPrice()).isNull();
+    assertThat(dto.getMaxPrice()).isNull();
+    assertThat(dto.getType()).isNull();
+    assertThat(dto.getMinBeds()).isNull();
+    assertThat(dto.getMoveInDate()).isNull();
+    assertThat(dto.getGenderRestriction()).isNull();
+  }
+
+  @Test
+  @WithMockUser(username = "7")
+  void getListings_usesDefaultPagination_whenNoFiltersProvided() throws Exception {
+    when(listingService.searchListings(any(ListingFilterDto.class)))
+        .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 12), 0));
+
+    mockMvc.perform(get("/listings"))
+        .andExpect(status().isOk());
+
+    ArgumentCaptor<ListingFilterDto> captor = ArgumentCaptor.forClass(ListingFilterDto.class);
+    verify(listingService).searchListings(captor.capture());
+    assertThat(captor.getValue().getPage()).isEqualTo(0);
+    assertThat(captor.getValue().getSize()).isEqualTo(12);
+  }
+
+  @Test
+  @WithMockUser(username = "7")
+  void getListings_returns400_whenServiceRejectsFilter() throws Exception {
+    when(listingService.searchListings(any(ListingFilterDto.class)))
+        .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice cannot be greater than maxPrice"));
+
+    mockMvc.perform(get("/listings")
+            .param("minPrice", "6000")
+            .param("maxPrice", "5000"))
+        .andExpect(status().isBadRequest());
   }
 }

@@ -52,6 +52,30 @@ public class ListingService {
         return listingRepository.findHomeListings(pageable).map(listingMapper::toCard);
     }
 
+    public Page<ListingCardDto> searchListings(ListingFilterDto filterDto) {
+        ListingFilterDto filter = filterDto != null ? filterDto : new ListingFilterDto();
+
+        if (filter.getMinPrice() != null && filter.getMinPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice must be non-negative");
+        }
+        if (filter.getMaxPrice() != null && filter.getMaxPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxPrice must be non-negative");
+        }
+        if (filter.getMinPrice() != null && filter.getMaxPrice() != null
+                && filter.getMinPrice().compareTo(filter.getMaxPrice()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice cannot be greater than maxPrice");
+        }
+        if (filter.getMinBeds() != null && filter.getMinBeds() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minBeds must be non-negative");
+        }
+
+        int page = filter.getPage() != null ? filter.getPage() : 0;
+        int size = filter.getSize() != null ? filter.getSize() : 12;
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+
+        return listingRepository.findFilteredListings(filter, pageable).map(listingMapper::toCard);
+    }
+
     public ListingDetailsDto getListingDetails(Long id) {
         ListingDetailsRow row = listingRepository.findDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
