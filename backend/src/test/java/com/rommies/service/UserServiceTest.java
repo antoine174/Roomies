@@ -1,9 +1,11 @@
 package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.ApiErrorResponse;
 import com.rommies.dto.SignupRequestDto;
 import com.rommies.dto.UserResponseDto;
 import com.rommies.entity.User;
+import com.rommies.enums.AccountStatus;
 import com.rommies.repository.HabitsRepository;
 import com.rommies.enums.Role;
 import com.rommies.repository.UserRepository;
@@ -54,6 +56,33 @@ class UserServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("User not found", response.getBody());
+    }
+
+    @Test
+    void loginReturnsStructuredSuspendedAccountErrorForBannedUser() {
+        User user = new User(4L, "uid_banned", "banned", "banned@example.com", Role.SEEKER, null, null);
+        user.setAccountStatus(AccountStatus.BANNED_SPAM);
+        when(repository.findByFirebaseUid("uid_banned")).thenReturn(Optional.of(user));
+
+        ResponseEntity<?> response = service.login(new AuthenticationDto("banned@example.com", "uid_banned"));
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals(new ApiErrorResponse("ACCOUNT_BANNED", "Account is unavailable."), response.getBody());
+    }
+
+    @Test
+    void signupReturnsSameSuspendedAccountErrorForBannedUser() {
+        User user = new User(4L, "uid_banned", "banned", "banned@example.com", Role.SEEKER, null, null);
+        user.setAccountStatus(AccountStatus.BANNED_SCAMMER);
+        when(repository.findByFirebaseUid("uid_banned")).thenReturn(Optional.of(user));
+
+        ResponseEntity<?> response = service.signup(
+                new AuthenticationDto("banned@example.com", "uid_banned"),
+                new SignupRequestDto(Role.SEEKER));
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals(new ApiErrorResponse("ACCOUNT_BANNED", "Account is unavailable."), response.getBody());
+        verify(repository, never()).save(any());
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.rommies.repository.ScamAlertRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -36,6 +37,7 @@ class AccountBanServiceTest {
     private ScamAlertRepository scamAlertRepository;
     private ReportRepository reportRepository;
     private ModerationAuditLogRepository auditLogRepository;
+    private ApplicationEventPublisher eventPublisher;
     private AccountBanService service;
     private User admin;
     private User target;
@@ -49,8 +51,10 @@ class AccountBanServiceTest {
         scamAlertRepository = mock(ScamAlertRepository.class);
         reportRepository = mock(ReportRepository.class);
         auditLogRepository = mock(ModerationAuditLogRepository.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         service = new AccountBanService(
-                userRepository, listingRepository, scamAlertRepository, reportRepository, auditLogRepository);
+                userRepository, listingRepository, scamAlertRepository, reportRepository, auditLogRepository,
+                eventPublisher);
 
         admin = new User();
         admin.setId(2L);
@@ -107,6 +111,7 @@ class AccountBanServiceTest {
                         && audit.getAlertId().equals(7L)
                         && audit.getReason().equals("Confirmed spam")
                         && audit.getMetadataJson().get("hiddenListingCount").equals(2)));
+        verify(eventPublisher).publishEvent((Object) new AccountBannedEvent(target.getFirebaseUid()));
     }
 
     @Test

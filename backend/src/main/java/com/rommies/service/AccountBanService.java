@@ -13,6 +13,7 @@ import com.rommies.repository.ModerationAuditLogRepository;
 import com.rommies.repository.ReportRepository;
 import com.rommies.repository.ScamAlertRepository;
 import com.rommies.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,19 +30,22 @@ public class AccountBanService {
     private final ScamAlertRepository scamAlertRepository;
     private final ReportRepository reportRepository;
     private final ModerationAuditLogRepository moderationAuditLogRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AccountBanService(
             UserRepository userRepository,
             ListingRepository listingRepository,
             ScamAlertRepository scamAlertRepository,
             ReportRepository reportRepository,
-            ModerationAuditLogRepository moderationAuditLogRepository
+            ModerationAuditLogRepository moderationAuditLogRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
         this.scamAlertRepository = scamAlertRepository;
         this.reportRepository = reportRepository;
         this.moderationAuditLogRepository = moderationAuditLogRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -130,6 +134,7 @@ public class AccountBanService {
                 normalizedReason,
                 Map.of("hiddenListingCount", hiddenListingCount)
         ));
+        eventPublisher.publishEvent(new AccountBannedEvent(target.getFirebaseUid()));
 
         return new AccountBanResponseDto(targetUserId, banStatus, bannedAt, hiddenListingCount, alertId);
     }

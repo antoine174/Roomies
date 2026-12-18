@@ -15,6 +15,7 @@ import com.rommies.enums.ReportTargetType;
 import com.rommies.enums.ScamAlertStatus;
 import com.rommies.config.SecurityConfig;
 import com.rommies.middleware.FirebaseAuthFilter;
+import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ScamAlertQueryService;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,9 @@ class ScamAlertControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
+
+    @MockitoBean
+    private FirebaseIdentityProvider firebaseIdentityProvider;
 
     @Test
     @WithMockUser(roles = "ADMIN")
