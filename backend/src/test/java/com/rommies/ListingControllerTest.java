@@ -145,7 +145,7 @@ class ListingControllerTest {
         BigDecimal.valueOf(31.2001), BigDecimal.valueOf(29.9187),
         "Camp Caesar", BigDecimal.valueOf(2500), 2, 2, 2, true, null,
         ListingType.SHARED_ROOM, GenderRestriction.ANY, 1L, "Camp Caesar", "Alexandria",
-        "listings/1/cover", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 0.42, 2L
+        "listings/1/cover", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 0.42, 2L, null, 0L
     );
     when(listingService.getNearbyListings(31.20, 29.92, 5.0, BigDecimal.valueOf(3000), null, null, null))
         .thenReturn(List.of(dto));
@@ -169,7 +169,7 @@ class ListingControllerTest {
         BigDecimal.valueOf(31.2150), BigDecimal.valueOf(29.9400),
         "Smouha", BigDecimal.valueOf(3800), 1, 1, 1, true, null,
         ListingType.PRIVATE_ROOM, GenderRestriction.FEMALE, 2L, "Smouha", "Alexandria",
-        "listings/2/cover", null, null, 2L
+        "listings/2/cover", null, null, 2L, null, 0L
     );
     when(listingService.getListingsInBounds(31.18, 31.24, 29.88, 29.98, null, null, GenderRestriction.FEMALE, null))
         .thenReturn(List.of(dto));

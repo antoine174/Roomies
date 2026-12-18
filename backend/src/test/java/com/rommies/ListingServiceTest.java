@@ -17,6 +17,7 @@ import com.rommies.enums.Role;
 import com.rommies.exception.ListerNotVerifiedException;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
+import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.ListingRepository;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
@@ -54,12 +55,14 @@ class ListingServiceTest {
 
   @Mock ListingRepository listingRepository;
   @Mock ListingMediaRepository listingMediaRepository;
+  @Mock ListingRatingRepository listingRatingRepository;
   @Mock UserRepository userRepository;
   private ListingService listingService;
 
   @BeforeEach
   void setUp() {
     listingService = new ListingService(
+            listingRepository, listingMediaRepository, listingRatingRepository, new ListingMapper("test-cloud"));
             listingRepository, listingMediaRepository, new ListingMapper("test-cloud"), userRepository);
   }
 

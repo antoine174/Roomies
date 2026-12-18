@@ -7,6 +7,8 @@ import ListingDetailsPanel from '../components/ListingDetailsPanel'
 import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
 import { deleteFavorite, getFavoriteIds, saveFavorite } from '../api/favoriteApi'
+import type { ListingCardDto, ListingDetailsDto, PageResponse } from '../types/listing'
+import type { ListingRatingSummaryDto } from '../types/rating'
 import type {
   GenderRestriction,
   ListingCardDto,
@@ -272,6 +274,34 @@ export default function HomePage() {
             content: prev.content.map(card =>
               card.id === listingId
                 ? { ...card, availableSpots: nextAvailableSpots, available: nextAvailableSpots > 0 }
+                : card
+            ),
+          }
+        : prev
+    )
+  }
+
+  function handleRatingUpdated(summary: ListingRatingSummaryDto) {
+    setDetails(prev =>
+      prev && prev.id === summary.listingId
+        ? {
+            ...prev,
+            averageRating: summary.averageRating,
+            ratingCount: summary.ratingCount,
+          }
+        : prev
+    )
+    setPageData(prev =>
+      prev
+        ? {
+            ...prev,
+            content: prev.content.map(card =>
+              card.id === summary.listingId
+                ? {
+                    ...card,
+                    averageRating: summary.averageRating,
+                    ratingCount: summary.ratingCount,
+                  }
                 : card
             ),
           }
@@ -608,6 +638,7 @@ export default function HomePage() {
           isFavorited={details !== null && favoriteIds.has(details.id)}
           favoriteBusy={details !== null && busyFavoriteId === details.id}
           onToggleFavorite={id => void toggleFavorite(id)}
+          onRatingUpdated={handleRatingUpdated}
           onClose={closeDetails}
         >
           {details && (

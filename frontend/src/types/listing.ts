@@ -18,6 +18,8 @@ export interface ListingCardDto {
   areaName: string | null
   coverUrl: string | null
   listerId: number
+  averageRating: number | null
+  ratingCount: number
 }
 
 /** Mirrors backend com.rommies.dto.ListingDetailsDto */
@@ -40,6 +42,8 @@ export interface ListingDetailsDto {
   areaName: string | null
   imageUrls: string[]
   listerId: number
+  averageRating: number | null
+  ratingCount: number
 }
 
 /** Mirrors Spring Data Page<T> */
@@ -128,6 +132,8 @@ export interface MapListingDto {
   coverUrl: string | null
   distanceKm: number | null
   listerId: number
+  averageRating: number | null
+  ratingCount: number
 }
 
 export interface ListingMapFilters {
