@@ -70,6 +70,10 @@ public class User {
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 0;
 
+    @JsonIgnore
+    @Column(name = "is_verified", nullable = false)
+    private boolean isVerified = false;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_habits",
