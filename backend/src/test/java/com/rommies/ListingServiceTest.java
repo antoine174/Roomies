@@ -7,6 +7,7 @@ import com.rommies.entity.ListingMedia;
 import com.rommies.entity.Listing;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
+import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.ListingRepository;
 import com.rommies.service.ListingService;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,12 +37,13 @@ class ListingServiceTest {
 
   @Mock ListingRepository listingRepository;
   @Mock ListingMediaRepository listingMediaRepository;
+  @Mock ListingRatingRepository listingRatingRepository;
   private ListingService listingService;
 
   @BeforeEach
   void setUp() {
     listingService = new ListingService(
-            listingRepository, listingMediaRepository, new ListingMapper("test-cloud"));
+            listingRepository, listingMediaRepository, listingRatingRepository, new ListingMapper("test-cloud"));
   }
 
   // ---------- assertOwner ----------

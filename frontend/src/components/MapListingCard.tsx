@@ -1,6 +1,7 @@
 import { Heart, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { MapListingDto } from '../types/listing'
+import ListingRatingBadge from './ListingRatingBadge'
 import ReportAction from './ReportAction'
 
 interface MapListingCardProps {
@@ -76,6 +77,11 @@ export default function MapListingCard({
         </div>
 
         <h3 className="map-list-title">{listing.title}</h3>
+        <ListingRatingBadge
+          averageRating={listing.averageRating}
+          ratingCount={listing.ratingCount}
+          size="sm"
+        />
 
         <div className="map-list-foot">
           <div className="listing-price">

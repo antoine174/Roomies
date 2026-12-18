@@ -473,7 +473,9 @@ export default function BookingsPage() {
                         to={`/?listing=${req.listId}`}
                         className="btn-editorial-ghost btn-sm"
                       >
-                        View Residence →
+                        {isSeeker && req.status === 'ACCEPTED'
+                          ? 'Rate Listing →'
+                          : 'View Residence →'}
                       </Link>
                       {isSeeker && isPendingActive && (
                         <button

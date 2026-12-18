@@ -24,5 +24,7 @@ public record ListingDetailsDto(
         String governateName,
         String areaName,
         List<String> imageUrls,          //
-        Long listerId
+        Long listerId,
+        Double averageRating,
+        long ratingCount
 ) {}

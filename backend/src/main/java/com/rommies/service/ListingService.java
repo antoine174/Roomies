@@ -7,6 +7,7 @@ import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
+import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.ListingRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ListingService {
@@ -25,11 +27,18 @@ public class ListingService {
 
     private final ListingRepository listingRepository;
     private final ListingMediaRepository listingMediaRepository;
+    private final ListingRatingRepository listingRatingRepository;
     private final ListingMapper listingMapper;
 
-    public ListingService(ListingRepository listingRepository, ListingMediaRepository listingMediaRepository, ListingMapper listingMapper) {
+    public ListingService(
+            ListingRepository listingRepository,
+            ListingMediaRepository listingMediaRepository,
+            ListingRatingRepository listingRatingRepository,
+            ListingMapper listingMapper
+    ) {
         this.listingRepository = listingRepository;
         this.listingMediaRepository = listingMediaRepository;
+        this.listingRatingRepository = listingRatingRepository;
         this.listingMapper = listingMapper;
     }
 
@@ -49,14 +58,27 @@ public class ListingService {
 
     public Page<ListingCardDto> getHomeListings(int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
-        return listingRepository.findHomeListings(pageable).map(listingMapper::toCard);
+        Page<ListingCardRow> rows = listingRepository.findHomeListings(pageable);
+        Map<Long, ListingRatingSummaryDto> ratings = ListingRatingService.summarizeByListingIds(
+                listingRatingRepository,
+                rows.getContent().stream().map(ListingCardRow::id).toList()
+        );
+        return rows.map(row -> {
+            ListingRatingSummaryDto summary = ratings.get(row.id());
+            return listingMapper.toCard(
+                    row,
+                    summary != null ? summary.averageRating() : null,
+                    summary != null ? summary.ratingCount() : 0L
+            );
+        });
     }
 
     public ListingDetailsDto getListingDetails(Long id) {
         ListingDetailsRow row = listingRepository.findDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
         List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
-        return listingMapper.toDetails(row, media);
+        ListingRatingSummaryDto summary = ListingRatingService.summarizeListing(listingRatingRepository, id);
+        return listingMapper.toDetails(row, media, summary.averageRating(), summary.ratingCount());
     }
 
     public List<MapListingDto> getNearbyListings(
@@ -80,11 +102,9 @@ public class ListingService {
         double maxLng = Math.min(180.0, lng + lngDelta);
 
         String gender = genderRestriction != null ? genderRestriction.name() : null;
-        return listingRepository
-                .findNearbyListings(lat, lng, minLat, maxLat, minLng, maxLng, clampedRadius, maxPrice, minBeds, gender, areaId)
-                .stream()
-                .map(listingMapper::toMapDto)
-                .toList();
+        List<MapListingRow> rows = listingRepository
+                .findNearbyListings(lat, lng, minLat, maxLat, minLng, maxLng, clampedRadius, maxPrice, minBeds, gender, areaId);
+        return mapRowsWithRatings(rows);
     }
 
     public List<MapListingDto> getListingsInBounds(
@@ -103,10 +123,25 @@ public class ListingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid map bounds");
         }
         String gender = genderRestriction != null ? genderRestriction.name() : null;
-        return listingRepository
-                .findListingsInBounds(minLat, maxLat, minLng, maxLng, maxPrice, minBeds, gender, areaId)
-                .stream()
-                .map(listingMapper::toMapDto)
+        List<MapListingRow> rows = listingRepository
+                .findListingsInBounds(minLat, maxLat, minLng, maxLng, maxPrice, minBeds, gender, areaId);
+        return mapRowsWithRatings(rows);
+    }
+
+    private List<MapListingDto> mapRowsWithRatings(List<MapListingRow> rows) {
+        Map<Long, ListingRatingSummaryDto> ratings = ListingRatingService.summarizeByListingIds(
+                listingRatingRepository,
+                rows.stream().map(MapListingRow::getId).toList()
+        );
+        return rows.stream()
+                .map(row -> {
+                    ListingRatingSummaryDto summary = ratings.get(row.getId());
+                    return listingMapper.toMapDto(
+                            row,
+                            summary != null ? summary.averageRating() : null,
+                            summary != null ? summary.ratingCount() : 0L
+                    );
+                })
                 .toList();
     }
 
@@ -125,7 +160,8 @@ public class ListingService {
         ListingDetailsRow row = listingRepository.findAdminDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
         List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
-        return listingMapper.toDetails(row, media);
+        ListingRatingSummaryDto summary = ListingRatingService.summarizeListing(listingRatingRepository, id);
+        return listingMapper.toDetails(row, media, summary.averageRating(), summary.ratingCount());
     }
 
     @Transactional

@@ -47,14 +47,28 @@ public class ListingMapper {
     }
 
     public ListingCardDto toCard(ListingCardRow r) {
+        return toCard(r, null, 0L);
+    }
+
+    public ListingCardDto toCard(ListingCardRow r, Double averageRating, long ratingCount) {
         return new ListingCardDto(
                 r.id(), r.title(), r.price(), r.capacity(), r.beds(),
                 r.availableSpots(), r.availableSpots() > 0, r.availableFrom(),
                 r.type(), r.genderRestriction(), r.governateName(), r.areaName(),
-                imageUrl(r.coverPublicId(), r.coverFormat()), r.listerId());
+                imageUrl(r.coverPublicId(), r.coverFormat()), r.listerId(),
+                averageRating, ratingCount);
     }
 
     public ListingDetailsDto toDetails(ListingDetailsRow r, List<ListingMedia> media) {
+        return toDetails(r, media, null, 0L);
+    }
+
+    public ListingDetailsDto toDetails(
+            ListingDetailsRow r,
+            List<ListingMedia> media,
+            Double averageRating,
+            long ratingCount
+    ) {
         List<String> urls = new ArrayList<>();
         for (ListingMedia m : media) {
             String url = imageUrl(m.getPublicId(), m.getFormat());
@@ -64,10 +78,15 @@ public class ListingMapper {
                 r.id(), r.title(), r.price(), r.capacity(), r.beds(),
                 r.availableSpots(), r.availableSpots() > 0, r.availableFrom(),
                 r.type(), r.genderRestriction(), r.rentalTerms(), r.addressDetails(),
-                r.longitude(), r.latitude(), r.governateName(), r.areaName(), urls, r.listerId());
+                r.longitude(), r.latitude(), r.governateName(), r.areaName(), urls, r.listerId(),
+                averageRating, ratingCount);
     }
 
     public MapListingDto toMapDto(MapListingRow r) {
+        return toMapDto(r, null, 0L);
+    }
+
+    public MapListingDto toMapDto(MapListingRow r, Double averageRating, long ratingCount) {
         int spots = r.getAvailableSpots() != null ? r.getAvailableSpots() : 0;
         Double roundedDist = r.getDistanceKm() != null
                 ? Math.round(r.getDistanceKm() * 100.0) / 100.0
@@ -92,7 +111,9 @@ public class ListingMapper {
                 r.getCoverPublicId(),
                 imageUrl(r.getCoverPublicId(), r.getCoverFormat()),
                 roundedDist,
-                r.getListerId()
+                r.getListerId(),
+                averageRating,
+                ratingCount
         );
     }
     public AdminListingDto toAdminCard(AdminListingRow r) {

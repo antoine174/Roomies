@@ -1,6 +1,7 @@
 package com.rommies.repository;
 
 import com.rommies.entity.BookingRequest;
+import com.rommies.enums.BookingStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,6 +15,8 @@ import java.util.Optional;
 @Repository
 public interface BookingRequestRepository extends JpaRepository<BookingRequest, Long> {
     boolean existsByUserIdAndListIdAndActiveTrue(Long userId, Long listId);
+
+    boolean existsByUserIdAndListIdAndStatus(Long userId, Long listId, BookingStatus status);
 
     Optional<BookingRequest> findFirstByUserIdAndListIdOrderByRequestedAtDesc(Long userId, Long listId);
 

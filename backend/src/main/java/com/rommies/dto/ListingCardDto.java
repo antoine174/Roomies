@@ -20,5 +20,7 @@ public record ListingCardDto(
         String governateName,
         String areaName,
         String coverUrl,        // card cover photo
-        Long listerId
+        Long listerId,
+        Double averageRating,
+        long ratingCount
 ) {}
