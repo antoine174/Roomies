@@ -1,6 +1,7 @@
 package com.rommies.dto;
 
 import com.rommies.enums.AlertSeverity;
+import com.rommies.enums.AccountStatus;
 import com.rommies.enums.ReportTargetType;
 import com.rommies.enums.ScamAlertStatus;
 
@@ -16,6 +17,9 @@ public record ScamAlertListItemDto(
         Integer reportCount,
         ScamAlertStatus status,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        AccountStatus targetOwnerAccountStatus,
+        String resolutionAction,
+        Integer hiddenListingsCount
 ) {
 }

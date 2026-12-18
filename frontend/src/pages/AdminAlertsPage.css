@@ -220,6 +220,12 @@
   color: var(--sage);
 }
 
+.alerts-hidden-summary {
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .alerts-review-link {
   color: var(--accent-hover);
   font-size: 12px;

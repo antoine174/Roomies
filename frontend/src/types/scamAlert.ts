@@ -12,6 +12,7 @@ export type ReportReasonCategory =
 export type ReportStatus = 'PENDING' | 'LINKED_TO_ALERT' | 'RESOLVED' | 'DISMISSED'
 export type AlertRejectionReason = 'FALSE_POSITIVE' | 'INSUFFICIENT_EVIDENCE' | 'NO_VIOLATION'
 export type AccountRole = 'SEEKER' | 'LISTER' | 'ADMIN'
+export type AccountStatus = 'ACTIVE' | 'BANNED_SPAM' | 'BANNED_SCAMMER'
 export type BanDesignation = 'SPAM' | 'SCAMMER'
 export type AlertSortBy = 'severity' | 'recency'
 export type AlertSortDirection = 'ASC' | 'DESC'
@@ -28,6 +29,9 @@ export interface ScamAlert {
   status: AlertStatus
   createdAt: string
   updatedAt: string
+  targetOwnerAccountStatus?: AccountStatus | null
+  resolutionAction: string | null
+  hiddenListingsCount: number | null
 }
 
 export interface AlertTargetSnapshot {

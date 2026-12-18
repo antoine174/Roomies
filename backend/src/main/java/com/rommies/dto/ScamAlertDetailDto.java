@@ -26,6 +26,8 @@ public record ScamAlertDetailDto(
         Role targetOwnerRole,
         long priorAlertCount,
         long reporterCount,
-        List<LinkedAlertReportDto> linkedReports
+        List<LinkedAlertReportDto> linkedReports,
+        String resolutionAction,
+        Integer hiddenListingsCount
 ) {
 }

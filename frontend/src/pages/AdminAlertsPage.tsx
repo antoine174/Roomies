@@ -29,6 +29,14 @@ function formatDate(value: string): string {
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString()
 }
 
+function getStatusLabel(alert: ScamAlert): string {
+  if (alert.status === 'ACTION_TAKEN') {
+    if (alert.targetOwnerAccountStatus === 'BANNED_SPAM') return 'SPAM BANNED'
+    if (alert.targetOwnerAccountStatus === 'BANNED_SCAMMER') return 'SCAMMER BANNED'
+  }
+  return formatLabel(alert.status)
+}
+
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof Error)) return 'Something went wrong. Please try again.'
   const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined
@@ -54,8 +62,13 @@ function AlertBadges({ alert }: { alert: ScamAlert }) {
         {formatLabel(alert.severity)}
       </span>
       <span className={`alerts-status alerts-status--${alert.status.toLowerCase()}`}>
-        {formatLabel(alert.status)}
+        {getStatusLabel(alert)}
       </span>
+      {alert.status === 'ACTION_TAKEN' && alert.hiddenListingsCount !== null && (
+        <span className="alerts-hidden-summary">
+          {alert.hiddenListingsCount} active listing{alert.hiddenListingsCount === 1 ? '' : 's'} hidden
+        </span>
+      )}
     </div>
   )
 }
