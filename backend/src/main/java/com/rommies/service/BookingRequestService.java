@@ -3,6 +3,7 @@ package com.rommies.service;
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.BookingRequestResponseDto;
 import com.rommies.dto.CreateBookingRequestDto;
+import com.rommies.email.BookingRequestEvent;
 import com.rommies.entity.BookingRequest;
 import com.rommies.entity.Listing;
 import com.rommies.entity.User;
@@ -10,6 +11,7 @@ import com.rommies.enums.BookingStatus;
 import com.rommies.repository.BookingRequestRepository;
 import com.rommies.repository.ListingRepository;
 import com.rommies.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -26,14 +28,17 @@ public class BookingRequestService {
     private final BookingRequestRepository bookingRequestRepository;
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public BookingRequestService(
             BookingRequestRepository bookingRequestRepository,
             ListingRepository listingRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ApplicationEventPublisher eventPublisher) {
         this.bookingRequestRepository = bookingRequestRepository;
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -64,6 +69,7 @@ public class BookingRequestService {
         request.setActive(true);
 
         BookingRequest saved = bookingRequestRepository.save(request);
+        publishRequestEvent(saved, listing, seeker, false);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(BookingRequestSupport.toResponseDto(saved, listing.getTitle(), seeker.getUsername()));
     }
@@ -98,6 +104,7 @@ public class BookingRequestService {
         request.setRenewable(dto.renewable());
 
         BookingRequest saved = bookingRequestRepository.save(request);
+        publishRequestEvent(saved, listing, seeker, true);
         return ResponseEntity.ok(BookingRequestSupport.toResponseDto(saved, listing.getTitle(), seeker.getUsername()));
     }
 
@@ -131,5 +138,24 @@ public class BookingRequestService {
                 .orElse("Listing #" + listId);
 
         return ResponseEntity.ok(BookingRequestSupport.toResponseDto(request, listingTitle, seeker.getUsername()));
+    }
+
+    private void publishRequestEvent(BookingRequest saved, Listing listing, User seeker, boolean updated) {
+        User lister = userRepository.findById(listing.getListUserId()).orElse(null);
+        if (lister == null || lister.getEmail() == null || lister.getEmail().isBlank()) {
+            return;
+        }
+        eventPublisher.publishEvent(new BookingRequestEvent(
+                saved.getRequestId(),
+                listing.getListId(),
+                listing.getTitle(),
+                lister.getEmail(),
+                lister.getUsername(),
+                seeker.getUsername(),
+                saved.getPeopleCount(),
+                saved.getEndDate(),
+                saved.isRenewable(),
+                updated
+        ));
     }
 }

@@ -3,6 +3,7 @@ package com.rommies.service;
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.BookingRequestResponseDto;
 import com.rommies.dto.CreateBookingRequestDto;
+import com.rommies.email.BookingRequestEvent;
 import com.rommies.entity.BookingRequest;
 import com.rommies.entity.Listing;
 import com.rommies.entity.User;
@@ -13,6 +14,8 @@ import com.rommies.repository.ListingRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,9 +34,11 @@ class BookingRequestServiceTest {
     private BookingRequestRepository bookingRequestRepository;
     private ListingRepository listingRepository;
     private UserRepository userRepository;
+    private ApplicationEventPublisher eventPublisher;
     private BookingRequestService service;
 
     private User seeker;
+    private User lister;
     private Listing listing;
 
     @BeforeEach
@@ -41,9 +46,11 @@ class BookingRequestServiceTest {
         bookingRequestRepository = mock(BookingRequestRepository.class);
         listingRepository = mock(ListingRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new BookingRequestService(bookingRequestRepository, listingRepository, userRepository);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        service = new BookingRequestService(bookingRequestRepository, listingRepository, userRepository, eventPublisher);
 
         seeker = new User(3L, "uid_seeker", "student_seeker", "student@rommies.com", Role.SEEKER, null, null);
+        lister = new User(2L, "uid_lister", "room_lister", "lister@rommies.com", Role.LISTER, null, null);
 
         listing = new Listing();
         listing.setListId(10L);
@@ -59,6 +66,7 @@ class BookingRequestServiceTest {
         CreateBookingRequestDto dto = new CreateBookingRequestDto(10L, 2, LocalDate.now().plusMonths(3), true);
 
         when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(seeker));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(lister));
         when(listingRepository.findById(10L)).thenReturn(Optional.of(listing));
         when(bookingRequestRepository.existsByUserIdAndListIdAndActiveTrue(3L, 10L)).thenReturn(false);
         when(bookingRequestRepository.save(any(BookingRequest.class))).thenAnswer(inv -> {
@@ -77,6 +85,11 @@ class BookingRequestServiceTest {
         assertThat(body.status()).isEqualTo(BookingStatus.PENDING);
         assertThat(body.active()).isTrue();
         assertThat(body.renewable()).isTrue();
+
+        ArgumentCaptor<BookingRequestEvent> eventCaptor = ArgumentCaptor.forClass(BookingRequestEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().listerEmail()).isEqualTo("lister@rommies.com");
+        assertThat(eventCaptor.getValue().updated()).isFalse();
     }
 
     @Test
@@ -137,6 +150,7 @@ class BookingRequestServiceTest {
                 Instant.now(), BookingStatus.PENDING, true);
 
         when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(seeker));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(lister));
         when(bookingRequestRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(existing));
         when(listingRepository.findById(10L)).thenReturn(Optional.of(listing));
         when(bookingRequestRepository.save(any(BookingRequest.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -149,6 +163,11 @@ class BookingRequestServiceTest {
         assertThat(body.peopleCount()).isEqualTo(2);
         assertThat(body.endDate()).isEqualTo(newEnd);
         assertThat(body.renewable()).isTrue();
+
+        ArgumentCaptor<BookingRequestEvent> eventCaptor = ArgumentCaptor.forClass(BookingRequestEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().listerEmail()).isEqualTo("lister@rommies.com");
+        assertThat(eventCaptor.getValue().updated()).isTrue();
     }
 
     @Test
