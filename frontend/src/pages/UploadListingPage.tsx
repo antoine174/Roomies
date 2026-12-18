@@ -183,14 +183,9 @@ export default function UploadListingPage() {
                 'Identity verification and admin approval are required before publishing listings.'}
             </p>
             <div className="verification-gate-actions">
-              <button
-                type="button"
-                className="btn-editorial-primary"
-                disabled
-                title="Identity verification upload will be available soon."
-              >
-                Verify Identity — Coming Soon
-              </button>
+              <Link to="/verify-identity" className="btn-editorial-primary">
+                Verify Identity
+              </Link>
               <Link to="/" className="btn-editorial-ghost">
                 ← Back to Listings
               </Link>

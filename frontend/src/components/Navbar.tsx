@@ -75,6 +75,12 @@ export default function Navbar() {
             >
               Scam alerts
             </NavLink>
+            <NavLink
+              to="/admin/verifications"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Verifications
+            </NavLink>
           </>
         )}
           <NavLink

@@ -74,6 +74,10 @@ public class User {
     @Column(name = "is_verified", nullable = false)
     private boolean isVerified = false;
 
+    @JsonIgnore
+    @Column(name = "gov_id_image", columnDefinition = "text")
+    private String govIdImage;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_habits",
