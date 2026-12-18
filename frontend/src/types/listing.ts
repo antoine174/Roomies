@@ -142,6 +142,18 @@ export interface ListingMapFilters {
   genderRestriction?: GenderRestriction
   areaId?: number
 }
+
+/** Mirrors backend com.rommies.dto.ListingFilterDto */
+export interface ListingSearchFilters {
+  minPrice?: number
+  maxPrice?: number
+  areaId?: number
+  type?: ListingType
+  minBeds?: number
+  moveInDate?: string
+  genderRestriction?: GenderRestriction
+}
+
 /** Mirrors backend com.rommies.dto.AdminListingDto */
 export interface AdminListingDto {
   id: number

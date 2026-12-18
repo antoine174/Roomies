@@ -3,17 +3,23 @@ package com.rommies.service;
 import com.rommies.dto.*;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
+import com.rommies.entity.User;
+import com.rommies.enums.AccountStatus;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
+import com.rommies.enums.Role;
+import com.rommies.exception.ListerNotVerifiedException;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
 import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.ListingRepository;
+import com.rommies.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -29,6 +35,7 @@ public class ListingService {
     private final ListingMediaRepository listingMediaRepository;
     private final ListingRatingRepository listingRatingRepository;
     private final ListingMapper listingMapper;
+    private final UserRepository userRepository;
 
     public ListingService(
             ListingRepository listingRepository,
@@ -36,16 +43,40 @@ public class ListingService {
             ListingRatingRepository listingRatingRepository,
             ListingMapper listingMapper
     ) {
+            ListingMapper listingMapper,
+            UserRepository userRepository) {
         this.listingRepository = listingRepository;
         this.listingMediaRepository = listingMediaRepository;
         this.listingRatingRepository = listingRatingRepository;
         this.listingMapper = listingMapper;
+        this.userRepository = userRepository;
     }
 
     @Transactional
-    public ListingResponse createListing(CreateListingRequest request, Long userId) {
-        Listing saved = listingRepository.save(listingMapper.toEntity(request, userId));
+    public ListingResponse createListing(CreateListingRequest request, Authentication authentication) {
+        User user = resolveAuthenticatedUser(authentication);
+        if (user.getAccountStatus() != AccountStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is unavailable.");
+        }
+        if (user.getRole() != Role.LISTER) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only lister accounts can create listings.");
+        }
+        if (!user.isVerified()) {
+            throw new ListerNotVerifiedException();
+        }
+        Listing saved = listingRepository.save(listingMapper.toEntity(request, user.getId()));
         return listingMapper.toResponse(saved);
+    }
+
+    private User resolveAuthenticatedUser(Authentication authentication) {
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof AuthenticationDto authDto)
+                || authDto.getFirebaseUid() == null
+                || authDto.getFirebaseUid().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
+        }
+        return userRepository.findByFirebaseUid(authDto.getFirebaseUid())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User account not found"));
     }
 
     public void assertOwner(Long listingId, Long userId) {
@@ -71,6 +102,30 @@ public class ListingService {
                     summary != null ? summary.ratingCount() : 0L
             );
         });
+    }
+
+    public Page<ListingCardDto> searchListings(ListingFilterDto filterDto) {
+        ListingFilterDto filter = filterDto != null ? filterDto : new ListingFilterDto();
+
+        if (filter.getMinPrice() != null && filter.getMinPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice must be non-negative");
+        }
+        if (filter.getMaxPrice() != null && filter.getMaxPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxPrice must be non-negative");
+        }
+        if (filter.getMinPrice() != null && filter.getMaxPrice() != null
+                && filter.getMinPrice().compareTo(filter.getMaxPrice()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice cannot be greater than maxPrice");
+        }
+        if (filter.getMinBeds() != null && filter.getMinBeds() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minBeds must be non-negative");
+        }
+
+        int page = filter.getPage() != null ? filter.getPage() : 0;
+        int size = filter.getSize() != null ? filter.getSize() : 12;
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+
+        return listingRepository.findFilteredListings(filter, pageable).map(listingMapper::toCard);
     }
 
     public ListingDetailsDto getListingDetails(Long id) {

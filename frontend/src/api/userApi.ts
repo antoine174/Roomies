@@ -23,6 +23,11 @@ export function loginWithToken(idToken: string): Promise<UserProfile> {
   })
 }
 
+/** GET /users/me — returns live authenticated user profile including isVerified */
+export function getCurrentUser(): Promise<UserProfile> {
+  return apiRequest<UserProfile>('/users/me')
+}
+
 /** GET /users/{id} — public account profile */
 export function getUserProfile(id: number): Promise<UserProfile> {
   return apiRequest<UserProfile>(`/users/${id}`)

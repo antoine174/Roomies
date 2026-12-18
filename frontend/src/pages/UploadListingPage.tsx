@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Clock } from 'lucide-react'
 import Navbar from '../components/Navbar'
-import { createListing, uploadListingMedia } from '../api/listingApi'
+import { useAuth } from '../context/AuthContext'
+import { createListing, isListerNotVerifiedError, uploadListingMedia } from '../api/listingApi'
 import type { GenderRestriction, ListingType } from '../types/listing'
 
 interface UploadRow {
@@ -22,6 +24,10 @@ const AREAS: ReadonlyArray<{ id: number; name: string; governate: string }> = [
 ]
 
 export default function UploadListingPage() {
+  const { user, setUser } = useAuth()
+  const isPendingLister = user?.role === 'LISTER' && !user.isVerified
+  const [verificationBlockedMessage, setVerificationBlockedMessage] = useState('')
+
   const [title, setTitle] = useState('')
   const [areaId, setAreaId] = useState<string>('1')
   const [price, setPrice] = useState('')
@@ -74,6 +80,17 @@ export default function UploadListingPage() {
         message: `Listing #${created.id} ("${created.title}") created with status ${created.status}.`,
       })
     } catch (err) {
+      if (isListerNotVerifiedError(err)) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Identity verification and admin approval are required before publishing listings.'
+        setVerificationBlockedMessage(msg)
+        if (user) {
+          setUser({ ...user, isVerified: false })
+        }
+        return
+      }
       setCreateResult({
         type: 'error',
         message: err instanceof Error ? err.message : 'Failed to create listing',
@@ -145,6 +162,38 @@ export default function UploadListingPage() {
       }
     }
     setUploading(false)
+  }
+
+  if (isPendingLister || verificationBlockedMessage) {
+    return (
+      <div className="page-shell">
+        <Navbar />
+        <main className="page-container narrow-container">
+          <section className="surface-card verification-gate-card" role="status">
+            <div className="verification-gate-top">
+              <span className="eyebrow">ACCOUNT STATUS</span>
+              <span className="status-pill is-pending">
+                <Clock size={12} aria-hidden="true" />
+                Pending Verification
+              </span>
+            </div>
+            <h1 className="page-title verification-gate-title">Verification Required</h1>
+            <p className="page-subtitle verification-gate-copy">
+              {verificationBlockedMessage ||
+                'Identity verification and admin approval are required before publishing listings.'}
+            </p>
+            <div className="verification-gate-actions">
+              <Link to="/verify-identity" className="btn-editorial-primary">
+                Verify Identity
+              </Link>
+              <Link to="/" className="btn-editorial-ghost">
+                ← Back to Listings
+              </Link>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
   }
 
   return (

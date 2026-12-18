@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,6 +47,22 @@ class UserServiceTest {
         assertEquals("mark", body.getUsername());
         assertEquals("mark@example.com", body.getEmail());
         assertEquals(Role.SEEKER, body.getRole());
+        assertFalse(body.isVerified());
+    }
+
+    @Test
+    void loginReturnsVerifiedTrueForApprovedLister() {
+        User user = new User(2L, "uid_verified", "host", "host@example.com", Role.LISTER, null, null);
+        user.setVerified(true);
+        when(repository.findByFirebaseUid("uid_verified")).thenReturn(Optional.of(user));
+
+        ResponseEntity<?> response = service.login(new AuthenticationDto("host@example.com", "uid_verified"));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        UserResponseDto body = (UserResponseDto) response.getBody();
+        assertNotNull(body);
+        assertEquals(Role.LISTER, body.getRole());
+        assertTrue(body.isVerified());
     }
 
     @Test
@@ -160,7 +177,8 @@ class UserServiceTest {
         UserResponseDto body = (UserResponseDto) response.getBody();
         assertNotNull(body);
         assertEquals(Role.LISTER, body.getRole());
-        verify(repository).save(argThat(u -> Role.LISTER == u.getRole()));
+        assertFalse(body.isVerified());
+        verify(repository).save(argThat(u -> Role.LISTER == u.getRole() && !u.isVerified()));
     }
 
     @Test
@@ -196,5 +214,66 @@ class UserServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("User not found", response.getBody());
+    }
+
+    @Test
+    void getCurrentUserReturnsLiveVerificationStatus() {
+        User pending = new User(12L, "uid_pending", "pending", "pending@example.com", Role.LISTER, null, null);
+        pending.setVerified(false);
+        when(repository.findByFirebaseUid("uid_pending")).thenReturn(Optional.of(pending));
+
+        ResponseEntity<?> pendingResponse = service.getCurrentUser(
+                new AuthenticationDto("pending@example.com", "uid_pending"));
+        assertEquals(HttpStatus.OK, pendingResponse.getStatusCode());
+        UserResponseDto pendingBody = (UserResponseDto) pendingResponse.getBody();
+        assertNotNull(pendingBody);
+        assertFalse(pendingBody.isVerified());
+
+        pending.setVerified(true);
+        ResponseEntity<?> approvedResponse = service.getCurrentUser(
+                new AuthenticationDto("pending@example.com", "uid_pending"));
+        assertEquals(HttpStatus.OK, approvedResponse.getStatusCode());
+        UserResponseDto approvedBody = (UserResponseDto) approvedResponse.getBody();
+        assertNotNull(approvedBody);
+        assertTrue(approvedBody.isVerified());
+    }
+
+    @Test
+    void getCurrentUserReturnsUnauthorizedWhenNotAuthenticated() {
+        ResponseEntity<?> response = service.getCurrentUser(null);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertEquals("Not authenticated", response.getBody());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void getCurrentUserReturnsBannedErrorForSuspendedUser() {
+        User banned = new User(13L, "uid_banned_me", "banned", "banned@example.com", Role.LISTER, null, null);
+        banned.setAccountStatus(AccountStatus.BANNED_SCAMMER);
+        when(repository.findByFirebaseUid("uid_banned_me")).thenReturn(Optional.of(banned));
+
+        ResponseEntity<?> response = service.getCurrentUser(
+                new AuthenticationDto("banned@example.com", "uid_banned_me"));
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals(new ApiErrorResponse("ACCOUNT_BANNED", "Account is unavailable."), response.getBody());
+    }
+
+    @Test
+    void updateCurrentUserHabitsDoesNotFlipIsVerified() {
+        User lister = new User(14L, "uid_lister_habits", "host", "host@example.com", Role.LISTER, null, null);
+        lister.setVerified(false);
+        when(repository.findByFirebaseUid("uid_lister_habits")).thenReturn(Optional.of(lister));
+        when(habitsRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of());
+        when(repository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ResponseEntity<?> response = service.updateCurrentUserHabits(
+                new AuthenticationDto("host@example.com", "uid_lister_habits"),
+                List.of(1L, 2L));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertFalse(lister.isVerified());
+        verify(repository).save(argThat(u -> !u.isVerified()));
     }
 }
