@@ -6,14 +6,17 @@ import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.dto.MapListingDto;
+import com.rommies.dto.MyListingDto;
 import com.rommies.entity.User;
 import com.rommies.enums.GenderRestriction;
+import com.rommies.enums.ListingStatus;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -80,8 +83,7 @@ public class ListingController {
 
     @PostMapping
     public ResponseEntity<ListingResponse> create(
-            @Valid @RequestBody CreateListingRequest request,
-            Principal principal) {
+        @Valid @RequestBody CreateListingRequest request, Principal principal) {
         Long userId = resolveUserId(principal);
         ListingResponse created = listingService.createListing(request, userId);
         return ResponseEntity.created(URI.create("/listings/" + created.id())).body(created);
@@ -101,5 +103,16 @@ public class ListingController {
             }
         }
         return 2L;
+    }
+
+    @GetMapping("/mine")
+    @PreAuthorize("hasRole('LISTER')")
+    public Page<MyListingDto> getMyListings(
+            @RequestParam(required = false) ListingStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            Principal principal) {
+        Long userId = resolveUserId(principal);
+        return listingService.getListerListings(userId, status, page, size);
     }
 }

@@ -13,6 +13,7 @@ import AdminListingsPage from './pages/AdminListingsPage'
 import AdminAlertsPage from './pages/AdminAlertsPage'
 import AdminAlertDetailPage from './pages/AdminAlertDetailPage'
 import PublicProfilePage from './pages/PublicProfilePage'
+import MyListings from './pages/MyListings'
 
 export default function App() {
   return (
@@ -95,6 +96,14 @@ export default function App() {
             }
           />
           <Route path="/profile/:userId" element={<PublicProfilePage />} />
+          <Route
+            path="/my-listings"
+            element={
+              <ProtectedRoute allowedRoles={['LISTER']}>
+                <MyListings />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

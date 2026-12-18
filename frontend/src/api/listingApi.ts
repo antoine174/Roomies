@@ -10,6 +10,8 @@ import type {
   PageResponse,
   SaveMediaRequest,
   UploadSignature,
+  ListingStatus,
+  MyListing
 } from '../types/listing'
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -185,4 +187,18 @@ export function getListingsInBounds(
   params.set('minLng', bounds.minLng.toFixed(6))
   params.set('maxLng', bounds.maxLng.toFixed(6))
   return fetchMapJson<MapListingDto[]>(`/api/listings/bounds?${params.toString()}`, signal)
+}
+
+export const getMyListings = (
+  page = 0,
+  size = 12,
+  status?: ListingStatus
+): Promise<PageResponse<MyListing>> => {
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  })
+  if (status) params.set('status', status)
+
+  return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params}`)
 }
