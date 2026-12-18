@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage'
 import ExploreMapPage from './pages/ExploreMapPage'
 import FavoritesPage from './pages/FavoritesPage'
 import UploadListingPage from './pages/UploadListingPage'
+import ListerVerificationPage from './pages/ListerVerificationPage'
 import ProfilePage from './pages/ProfilePage'
 import BookingsPage from './pages/BookingsPage'
 import AdminListingsPage from './pages/AdminListingsPage'
@@ -75,6 +76,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['LISTER']}>
                 <UploadListingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/verify-identity"
+            element={
+              <ProtectedRoute allowedRoles={['LISTER']}>
+                <ListerVerificationPage />
               </ProtectedRoute>
             }
           />

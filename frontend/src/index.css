@@ -2420,3 +2420,105 @@ textarea {
   flex-wrap: wrap;
   margin-top: 6px;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LISTER IDENTITY VERIFICATION (/verify-identity)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.verify-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.verify-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.verify-doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.verify-doc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.verify-doc-title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.verify-doc-sub {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.verify-preview-frame {
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.verify-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.verify-doc-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.verify-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.verify-file-meta {
+  word-break: break-all;
+}
+
+.verify-inline-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sage);
+}
+
+.verify-state-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.verify-state-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sage);
+}
+
