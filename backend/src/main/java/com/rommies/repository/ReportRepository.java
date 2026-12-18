@@ -70,4 +70,12 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             where id in (select report_id from scam_alert_reports where alert_id = :alertId)
             """, nativeQuery = true)
     int dismissLinkedReports(@Param("alertId") Long alertId);
+
+    @Modifying
+    @Query(value = """
+            update reports
+            set status = 'RESOLVED', updated_at = CURRENT_TIMESTAMP
+            where id in (select report_id from scam_alert_reports where alert_id = :alertId)
+            """, nativeQuery = true)
+    int resolveLinkedReports(@Param("alertId") Long alertId);
 }
