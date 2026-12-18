@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getAdminAlert, rejectAdminAlert } from '../api/scamAlertApi'
 import Navbar from '../components/Navbar'
@@ -118,11 +118,21 @@ export default function AdminAlertDetailPage() {
   const [loading, setLoading] = useState(true)
   const [loadedId, setLoadedId] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const [reason, setReason] = useState<AlertRejectionReason>('FALSE_POSITIVE')
+  const [reason, setReason] = useState<AlertRejectionReason | ''>('')
   const [comment, setComment] = useState('')
   const [rejecting, setRejecting] = useState(false)
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false)
+  const [validationError, setValidationError] = useState('')
   const [rejectError, setRejectError] = useState('')
   const [success, setSuccess] = useState('')
+  const rejectDialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = rejectDialogRef.current
+    if (!dialog) return
+    if (rejectDialogOpen && !dialog.open) dialog.showModal()
+    if (!rejectDialogOpen && dialog.open) dialog.close()
+  }, [rejectDialogOpen])
 
   useEffect(() => {
     let active = true
@@ -151,16 +161,35 @@ export default function AdminAlertDetailPage() {
   async function submitRejection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!alert) return
+    if (!reason) {
+      setValidationError('Select a rejection reason to continue.')
+      return
+    }
     setRejecting(true)
+    setValidationError('')
     setRejectError('')
     setSuccess('')
     try {
-      await rejectAdminAlert(alert.id, {
+      const response = await rejectAdminAlert(alert.id, {
         reason,
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       })
-      setAlert(await getAdminAlert(alert.id))
+      setRejectDialogOpen(false)
       setSuccess('Alert rejected. The decision has been recorded in the moderation audit log.')
+      try {
+        setAlert(await getAdminAlert(alert.id))
+      } catch {
+        const reviewNote = `${reason}${comment.trim() ? `: ${comment.trim()}` : ''}`
+        setAlert(current => current ? {
+          ...current,
+          status: response.status,
+          reviewNote,
+          resolvedAt: response.resolvedAt,
+          updatedAt: response.resolvedAt,
+          linkedReports: current.linkedReports.map(report => ({ ...report, status: 'DISMISSED' })),
+        } : current)
+        setRejectError('The alert was rejected, but its latest details could not be loaded.')
+      }
     } catch (cause) {
       setRejectError(errorMessage(cause))
       if (cause instanceof Error && 'status' in cause && cause.status === 409) {
@@ -231,7 +260,9 @@ export default function AdminAlertDetailPage() {
             </section>
 
             {success && <div className="editorial-alert is-success" role="status">{success}</div>}
-            {rejectError && <div className="editorial-alert is-error" role="alert">{rejectError}</div>}
+            {rejectError && !rejectDialogOpen && (
+              <div className="editorial-alert is-error" role="alert">{rejectError}</div>
+            )}
 
             {alert.status === 'REJECTED' || alert.status === 'ACTION_TAKEN' ? (
               <section className="surface-card alert-resolution-history">
@@ -288,34 +319,104 @@ export default function AdminAlertDetailPage() {
                   <h2>Reject this alert</h2>
                   <p>Rejecting dismisses its linked reports and records the decision in the audit log.</p>
                 </div>
-                <form className="alert-reject-form" onSubmit={event => void submitRejection(event)}>
-                  <label>
-                    <span>Reason</span>
-                    <select
-                      value={reason}
-                      required
-                      onChange={event => setReason(event.target.value as AlertRejectionReason)}
+                <button
+                  type="button"
+                  className="btn-editorial-primary btn-sm"
+                  onClick={() => {
+                    setRejectError('')
+                    setValidationError('')
+                    setRejectDialogOpen(true)
+                  }}
+                >
+                  Reject Alert
+                </button>
+                <dialog
+                  ref={rejectDialogRef}
+                  className="alert-reject-dialog"
+                  aria-labelledby="alert-reject-dialog-title"
+                  onKeyDown={event => {
+                    if (event.key === 'Escape' && !rejecting) {
+                      event.preventDefault()
+                      setRejectDialogOpen(false)
+                      rejectDialogRef.current?.close()
+                    }
+                  }}
+                  onClose={() => setRejectDialogOpen(false)}
+                  onCancel={event => {
+                    if (rejecting) {
+                      event.preventDefault()
+                    } else {
+                      setRejectDialogOpen(false)
+                      rejectDialogRef.current?.close()
+                    }
+                  }}
+                >
+                  <div className="alert-reject-dialog-content">
+                    <div className="alert-reject-dialog-heading">
+                      <span className="eyebrow">CONFIRM MODERATION DECISION</span>
+                      <h2 id="alert-reject-dialog-title">Reject alert #{alert.id}?</h2>
+                      <p>
+                        This will dismiss all linked reports and permanently record your decision.
+                      </p>
+                    </div>
+                    <form
+                      className="alert-reject-form"
+                      noValidate
+                      onSubmit={event => void submitRejection(event)}
                     >
-                      {REJECTION_REASONS.map(option => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Additional context <small>Optional</small></span>
-                    <textarea
-                      value={comment}
-                      maxLength={2000}
-                      rows={4}
-                      onChange={event => setComment(event.target.value)}
-                      placeholder="Add context for the moderation record"
-                    />
-                    <span className="alert-comment-counter">{comment.length} / 2000</span>
-                  </label>
-                  <button type="submit" className="btn-editorial-primary btn-sm" disabled={rejecting}>
-                    {rejecting ? 'Recording decision…' : 'Reject alert'}
-                  </button>
-                </form>
+                      <label>
+                        <span>Rejection reason <b aria-hidden="true">*</b></span>
+                        <select
+                          value={reason}
+                          required
+                          aria-invalid={Boolean(validationError)}
+                          aria-describedby={validationError ? 'alert-reject-validation' : undefined}
+                          onChange={event => {
+                            setReason(event.target.value as AlertRejectionReason | '')
+                            setValidationError('')
+                          }}
+                        >
+                          <option value="">Select a reason</option>
+                          {REJECTION_REASONS.map(option => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                        {validationError && (
+                          <span id="alert-reject-validation" className="alert-form-error" role="alert">
+                            {validationError}
+                          </span>
+                        )}
+                      </label>
+                      <label>
+                        <span>Reviewer notes <small>Optional</small></span>
+                        <textarea
+                          value={comment}
+                          maxLength={2000}
+                          rows={4}
+                          onChange={event => setComment(event.target.value)}
+                          placeholder="Add context for the moderation record"
+                        />
+                        <span className="alert-comment-counter">{comment.length} / 2000</span>
+                      </label>
+                      {rejectError && (
+                        <div className="editorial-alert is-error" role="alert">{rejectError}</div>
+                      )}
+                      <div className="alert-reject-dialog-actions">
+                        <button
+                          type="button"
+                          className="btn-editorial-ghost btn-sm"
+                          disabled={rejecting}
+                          onClick={() => setRejectDialogOpen(false)}
+                        >
+                          Cancel
+                        </button>
+                        <button type="submit" className="btn-editorial-primary btn-sm" disabled={rejecting}>
+                          {rejecting ? 'Recording decision…' : 'Confirm rejection'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </dialog>
               </section>
             )}
           </>
