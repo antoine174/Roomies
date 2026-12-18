@@ -19,6 +19,7 @@ public class VerificationStorageService {
 
     private static final String RESOURCE_TYPE = "image";
     private static final String DELIVERY_TYPE = "authenticated";
+    private static final String VERIFICATION_PREFIX = "verification/";
 
     private final Cloudinary cloudinary;
 
@@ -38,7 +39,7 @@ public class VerificationStorageService {
             throw new IllegalArgumentException("Image payload must not be empty.");
         }
 
-        String folder = "verification/" + userId;
+        String folder = VERIFICATION_PREFIX + userId;
         String targetPublicId = folder + "/" + UUID.randomUUID();
         Map<String, Object> options = ObjectUtils.asMap(
                 "resource_type", RESOURCE_TYPE,
@@ -65,6 +66,25 @@ public class VerificationStorageService {
                     HttpStatus.BAD_GATEWAY,
                     "Failed to upload verification document. Please try again.");
         }
+    }
+
+    /**
+     * Generates a signed HTTPS delivery URL for a private {@code authenticated} verification asset.
+     * Callers must authorize Admin access before returning this URL.
+     */
+    public String generateSignedPreviewUrl(String publicId) {
+        if (publicId == null || publicId.isBlank()
+                || !publicId.startsWith(VERIFICATION_PREFIX)
+                || publicId.length() <= VERIFICATION_PREFIX.length()
+                || publicId.contains("..")) {
+            throw new IllegalArgumentException("Invalid verification asset reference.");
+        }
+        return cloudinary.url()
+                .resourceType(RESOURCE_TYPE)
+                .type(DELIVERY_TYPE)
+                .secure(true)
+                .signed(true)
+                .generate(publicId);
     }
 
     /**
