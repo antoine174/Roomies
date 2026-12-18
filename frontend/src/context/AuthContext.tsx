@@ -2,9 +2,11 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from 'react'
+import { AUTH_SESSION_CLEARED_EVENT } from '../auth/clientSession'
 import type { UserProfile } from '../types/user'
 
 const STORAGE_KEY = 'rommies_user'
@@ -34,6 +36,21 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<UserProfile | null>(loadStoredUser)
+
+  useEffect(() => {
+    const clearSession = () => setUserState(null)
+    const clearSessionInOtherTabs = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && event.newValue === null) {
+        setUserState(null)
+      }
+    }
+    window.addEventListener(AUTH_SESSION_CLEARED_EVENT, clearSession)
+    window.addEventListener('storage', clearSessionInOtherTabs)
+    return () => {
+      window.removeEventListener(AUTH_SESSION_CLEARED_EVENT, clearSession)
+      window.removeEventListener('storage', clearSessionInOtherTabs)
+    }
+  }, [])
 
   const setUser = useCallback((next: UserProfile | null) => {
     setUserState(next)

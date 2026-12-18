@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getAdminAlert, rejectAdminAlert } from '../api/scamAlertApi'
+import AdminBanAction from '../components/AdminBanAction'
 import Navbar from '../components/Navbar'
+import { useAuth } from '../context/AuthContext'
 import type {
+  AccountBanResponse,
+  AccountRole,
   AlertRejectionReason,
   ScamAlertDetail,
 } from '../types/scamAlert'
@@ -114,6 +118,7 @@ function TargetPreview({ alert }: { alert: ScamAlertDetail }) {
 export default function AdminAlertDetailPage() {
   const { id: idParam } = useParams()
   const alertId = Number(idParam)
+  const { user: signedInUser } = useAuth()
   const [alert, setAlert] = useState<ScamAlertDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadedId, setLoadedId] = useState<number | null>(null)
@@ -125,6 +130,7 @@ export default function AdminAlertDetailPage() {
   const [validationError, setValidationError] = useState('')
   const [rejectError, setRejectError] = useState('')
   const [success, setSuccess] = useState('')
+  const [banRefreshError, setBanRefreshError] = useState('')
   const rejectDialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -204,7 +210,36 @@ export default function AdminAlertDetailPage() {
     }
   }
 
+  function handleBanSuccess(response: AccountBanResponse, reason: string) {
+    if (!alert) return
+    const updatedAt = response.bannedAt
+    setSuccess(
+      `Account banned. ${response.hiddenListingsCount} active listing${
+        response.hiddenListingsCount === 1 ? ' was' : 's were'
+      } hidden from the public.`
+    )
+    setBanRefreshError('')
+    setAlert(current => current ? {
+      ...current,
+      status: 'ACTION_TAKEN',
+      reviewedBy: signedInUser?.id ?? current.reviewedBy,
+      reviewNote: reason,
+      resolvedAt: updatedAt,
+      updatedAt,
+      linkedReports: current.linkedReports.map(report => ({ ...report, status: 'RESOLVED' })),
+    } : current)
+    void getAdminAlert(alert.id)
+      .then(setAlert)
+      .catch(() => {
+        setBanRefreshError('The ban succeeded, but the latest alert details could not be refreshed.')
+      })
+  }
+
   const canReject = alert?.status === 'OPEN' || alert?.status === 'UNDER_REVIEW'
+  const ownerRole = alert?.targetOwnerRole ?? alert?.targetSnapshot.ownerRole
+  const banTargetRole: Extract<AccountRole, 'SEEKER' | 'LISTER'> | null =
+    ownerRole === 'SEEKER' || ownerRole === 'LISTER' ? ownerRole : null
+  const canBan = canReject && banTargetRole !== null && Boolean(alert?.targetOwnerId)
   const invalidId = !Number.isSafeInteger(alertId) || alertId <= 0
   const waitingForAlert = loading || loadedId !== alertId
 
@@ -262,6 +297,9 @@ export default function AdminAlertDetailPage() {
             {success && <div className="editorial-alert is-success" role="status">{success}</div>}
             {rejectError && !rejectDialogOpen && (
               <div className="editorial-alert is-error" role="alert">{rejectError}</div>
+            )}
+            {banRefreshError && (
+              <div className="editorial-alert is-error" role="alert">{banRefreshError}</div>
             )}
 
             {alert.status === 'REJECTED' || alert.status === 'ACTION_TAKEN' ? (
@@ -418,6 +456,15 @@ export default function AdminAlertDetailPage() {
                   </div>
                 </dialog>
               </section>
+            )}
+            {canBan && banTargetRole && alert && (
+              <AdminBanAction
+                userId={alert.targetOwnerId}
+                targetName={alert.targetSnapshot.ownerDisplayName ?? `User #${alert.targetOwnerId}`}
+                targetRole={banTargetRole}
+                alertId={alert.id}
+                onSuccess={handleBanSuccess}
+              />
             )}
           </>
         ) : null}

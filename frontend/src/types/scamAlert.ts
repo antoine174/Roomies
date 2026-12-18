@@ -12,6 +12,7 @@ export type ReportReasonCategory =
 export type ReportStatus = 'PENDING' | 'LINKED_TO_ALERT' | 'RESOLVED' | 'DISMISSED'
 export type AlertRejectionReason = 'FALSE_POSITIVE' | 'INSUFFICIENT_EVIDENCE' | 'NO_VIOLATION'
 export type AccountRole = 'SEEKER' | 'LISTER' | 'ADMIN'
+export type BanDesignation = 'SPAM' | 'SCAMMER'
 export type AlertSortBy = 'severity' | 'recency'
 export type AlertSortDirection = 'ASC' | 'DESC'
 
@@ -76,6 +77,20 @@ export interface AlertRejectionResponse {
   alertId: number
   status: AlertStatus
   resolvedAt: string
+}
+
+export interface BanAccountRequest {
+  designation: BanDesignation
+  reason: string
+  alertId?: number
+}
+
+export interface AccountBanResponse {
+  userId: number
+  accountStatus: 'BANNED_SPAM' | 'BANNED_SCAMMER'
+  bannedAt: string
+  hiddenListingsCount: number
+  alertId: number | null
 }
 
 /** Mirrors backend com.rommies.dto.ScamAlertSummaryDto */
