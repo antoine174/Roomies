@@ -1,29 +1,38 @@
 package com.rommies;
 
+import com.rommies.config.SecurityConfig;
+import com.rommies.controller.ListingController;
+import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.dto.MapListingDto;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.enums.ListingType;
+import com.rommies.exception.GlobalExceptionHandler;
+import com.rommies.exception.ListerNotVerifiedException;
+import com.rommies.middleware.FirebaseAuthFilter;
 import com.rommies.middleware.FirebaseIdentityProvider;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
-import com.rommies.controller.ListingController;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -31,10 +40,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ListingController.class)
+@Import({SecurityConfig.class, FirebaseAuthFilter.class, GlobalExceptionHandler.class})
 class ListingControllerTest {
 
   @Autowired MockMvc mockMvc;
-  @MockitoBean ListingService listingService;   // @MockitoBean on Spring Boot 3.4+
+  @MockitoBean ListingService listingService;
   @MockitoBean UserRepository userRepository;
   @MockitoBean FirebaseIdentityProvider firebaseIdentityProvider;
 
@@ -43,41 +53,82 @@ class ListingControllerTest {
        "capacity":3,"availableSpots":1,"type":"SHARED_ROOM","genderRestriction":"ANY"}
       """;
 
+  private static Authentication authFor(String uid, String email, String authority) {
+    return new UsernamePasswordAuthenticationToken(
+            new AuthenticationDto(email, uid),
+            null,
+            List.of(new SimpleGrantedAuthority(authority)));
+  }
+
   @Test
-  @WithMockUser(username = "7")
-  void create_returns201WithLocation() throws Exception {
+  void create_returns201WithLocation_whenVerifiedLister() throws Exception {
     ListingResponse response = new ListingResponse(10L, "Room in Smouha",
         BigDecimal.valueOf(3500), 3, 1, ListingType.SHARED_ROOM, ListingStatus.PENDING);
-    when(listingService.createListing(any(), eq(7L))).thenReturn(response);
+    when(listingService.createListing(any(), any(Authentication.class))).thenReturn(response);
 
-    mockMvc.perform(post("/listings").with(csrf())
+    mockMvc.perform(post("/listings")
+            .with(authentication(authFor("uid-lister-ok", "host@rommies.com", "LISTER")))
             .contentType(MediaType.APPLICATION_JSON).content(VALID_JSON))
         .andExpect(status().isCreated())
         .andExpect(header().string("Location", "/listings/10"))
         .andExpect(jsonPath("$.id").value(10))
         .andExpect(jsonPath("$.status").value("PENDING"));
+
+    verify(listingService).createListing(any(), any(Authentication.class));
   }
 
   @Test
-  @WithMockUser(username = "7")
+  void create_returns403WithCode_whenListerNotVerified() throws Exception {
+    when(listingService.createListing(any(), any(Authentication.class)))
+        .thenThrow(new ListerNotVerifiedException());
+
+    mockMvc.perform(post("/listings")
+            .with(authentication(authFor("uid-lister-pending", "pending@rommies.com", "LISTER")))
+            .contentType(MediaType.APPLICATION_JSON).content(VALID_JSON))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("LISTER_NOT_VERIFIED"))
+        .andExpect(jsonPath("$.message").isNotEmpty());
+  }
+
+  @Test
+  void create_returns403_whenSeekerCallsListingsPath() throws Exception {
+    mockMvc.perform(post("/listings")
+            .with(authentication(authFor("uid-seeker", "seeker@rommies.com", "SEEKER")))
+            .contentType(MediaType.APPLICATION_JSON).content(VALID_JSON))
+        .andExpect(status().isForbidden());
+
+    verifyNoInteractions(listingService);
+  }
+
+  @Test
+  void create_returns403_whenSeekerCallsApiListingsPath() throws Exception {
+    mockMvc.perform(post("/api/listings")
+            .with(authentication(authFor("uid-seeker", "seeker@rommies.com", "SEEKER")))
+            .contentType(MediaType.APPLICATION_JSON).content(VALID_JSON))
+        .andExpect(status().isForbidden());
+
+    verifyNoInteractions(listingService);
+  }
+
+  @Test
   void create_returns400_whenCapacityIsZero() throws Exception {
-    mockMvc.perform(post("/listings").with(csrf())
+    mockMvc.perform(post("/listings")
+            .with(authentication(authFor("uid-lister", "host@rommies.com", "LISTER")))
             .contentType(MediaType.APPLICATION_JSON)
             .content(VALID_JSON.replace("\"capacity\":3", "\"capacity\":0")))
         .andExpect(status().isBadRequest());
   }
 
   @Test
-  @WithMockUser(username = "7")
   void create_returns400_whenTypeIsUnknown() throws Exception {
-    mockMvc.perform(post("/listings").with(csrf())
+    mockMvc.perform(post("/listings")
+            .with(authentication(authFor("uid-lister", "host@rommies.com", "LISTER")))
             .contentType(MediaType.APPLICATION_JSON)
             .content(VALID_JSON.replace("SHARED_ROOM", "CASTLE")))
         .andExpect(status().isBadRequest());
   }
 
   @Test
-  @WithMockUser(username = "7")
   void nearby_returnsMatchingMapListings() throws Exception {
     MapListingDto dto = new MapListingDto(
         1L, "Shared room near Engineering Faculty",
@@ -102,7 +153,6 @@ class ListingControllerTest {
   }
 
   @Test
-  @WithMockUser(username = "7")
   void bounds_returnsListingsInViewport() throws Exception {
     MapListingDto dto = new MapListingDto(
         2L, "Private room in Smouha",
