@@ -221,3 +221,10 @@ CREATE TABLE IF NOT EXISTS user_favorites (
     created_at TIMESTAMP NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, list_id)
 );
+
+-- changeset team:6
+UPDATE users
+SET email = 'philoessam2016@gmail.com'
+WHERE user_id = 2
+  AND email = 'host@rommies.com'
+  AND NOT EXISTS (SELECT 1 FROM users WHERE email = 'philoessam2016@gmail.com');
