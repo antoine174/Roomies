@@ -51,7 +51,7 @@ public class ListingMapper {
                 r.id(), r.title(), r.price(), r.capacity(), r.beds(),
                 r.availableSpots(), r.availableSpots() > 0, r.availableFrom(),
                 r.type(), r.genderRestriction(), r.governateName(), r.areaName(),
-                imageUrl(r.coverPublicId(), r.coverFormat()));
+                imageUrl(r.coverPublicId(), r.coverFormat()), r.listerId());
     }
 
     public ListingDetailsDto toDetails(ListingDetailsRow r, List<ListingMedia> media) {
@@ -64,7 +64,7 @@ public class ListingMapper {
                 r.id(), r.title(), r.price(), r.capacity(), r.beds(),
                 r.availableSpots(), r.availableSpots() > 0, r.availableFrom(),
                 r.type(), r.genderRestriction(), r.rentalTerms(), r.addressDetails(),
-                r.longitude(), r.latitude(), r.governateName(), r.areaName(), urls);
+                r.longitude(), r.latitude(), r.governateName(), r.areaName(), urls, r.listerId());
     }
 
     public MapListingDto toMapDto(MapListingRow r) {
@@ -91,7 +91,8 @@ public class ListingMapper {
                 r.getGovernateName(),
                 r.getCoverPublicId(),
                 imageUrl(r.getCoverPublicId(), r.getCoverFormat()),
-                roundedDist
+                roundedDist,
+                r.getListerId()
         );
     }
     public AdminListingDto toAdminCard(AdminListingRow r) {

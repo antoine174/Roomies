@@ -1,4 +1,5 @@
 import { auth } from '../firebase'
+import { handleBannedAccountResponse } from '../auth/clientSession'
 
 export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
@@ -37,8 +38,25 @@ export async function apiRequest<T>(
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    const err = new Error(text || `Request failed (${res.status})`) as Error & { status: number }
+    let responseBody: unknown
+    try {
+      responseBody = text ? JSON.parse(text) : undefined
+    } catch {
+      responseBody = undefined
+    }
+    const errorCode = typeof responseBody === 'object' && responseBody !== null &&
+      'code' in responseBody && typeof responseBody.code === 'string'
+      ? responseBody.code
+      : undefined
+    const err = new Error(text || `Request failed (${res.status})`) as Error & {
+      status: number
+      code?: string
+    }
     err.status = res.status
+    err.code = errorCode
+    if ((res.status === 401 || res.status === 403) && errorCode === 'ACCOUNT_BANNED') {
+      await handleBannedAccountResponse()
+    }
     throw err
   }
 
