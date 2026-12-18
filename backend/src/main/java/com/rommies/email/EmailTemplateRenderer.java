@@ -22,7 +22,7 @@ public class EmailTemplateRenderer {
     private final String appUrl;
 
     public EmailTemplateRenderer(@Value("${app.url:http://localhost:5173}") String appUrl) {
-        this.appUrl = validateHttpUrl(appUrl);
+        this.appUrl = validateHttpUrl(appUrl).replaceAll("/+$", "");
     }
 
     public SafeHtml renderFragment(String templateName, Map<String, Object> variables) {
