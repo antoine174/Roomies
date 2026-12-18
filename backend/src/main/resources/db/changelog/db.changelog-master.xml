@@ -11,5 +11,6 @@
     <include file="db/changelog/report-rate-limits.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/comment-listings.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/scam-alerts.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/moderation-audit-logs.sql" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>
