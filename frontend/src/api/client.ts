@@ -44,11 +44,22 @@ export async function apiRequest<T>(
     } catch {
       responseBody = undefined
     }
-    const errorCode = typeof responseBody === 'object' && responseBody !== null &&
-      'code' in responseBody && typeof responseBody.code === 'string'
-      ? responseBody.code
-      : undefined
-    const err = new Error(text || `Request failed (${res.status})`) as Error & {
+    const errorCode =
+      typeof responseBody === 'object' &&
+      responseBody !== null &&
+      'code' in responseBody &&
+      typeof responseBody.code === 'string'
+        ? responseBody.code
+        : undefined
+    const errorMessage =
+      typeof responseBody === 'object' &&
+      responseBody !== null &&
+      'message' in responseBody &&
+      typeof responseBody.message === 'string' &&
+      responseBody.message.trim().length > 0
+        ? responseBody.message
+        : text || `Request failed (${res.status})`
+    const err = new Error(errorMessage) as Error & {
       status: number
       code?: string
     }
