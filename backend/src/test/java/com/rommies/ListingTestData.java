@@ -39,7 +39,8 @@ public final class ListingTestData {
             BigDecimal.valueOf(29.9187),      // longitude
             BigDecimal.valueOf(31.2001),      // latitude
             "Alexandria",                     // governateName
-            "Smouha"                          // areaName
+            "Smouha",                         // areaName
+            2L                                // listerId
     );
   }
 
@@ -57,7 +58,8 @@ public final class ListingTestData {
             "Alexandria",                     // governateName
             "Smouha",                         // areaName
             "rooms/a1",                       // coverPublicId
-            "jpg"                             // coverFormat
+            "jpg",                            // coverFormat
+            2L                                // listerId
     );
   }
 }

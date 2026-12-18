@@ -17,6 +17,7 @@ export interface ListingCardDto {
   governateName: string | null
   areaName: string | null
   coverUrl: string | null
+  listerId: number
 }
 
 /** Mirrors backend com.rommies.dto.ListingDetailsDto */
@@ -38,6 +39,7 @@ export interface ListingDetailsDto {
   governateName: string | null
   areaName: string | null
   imageUrls: string[]
+  listerId: number
 }
 
 /** Mirrors Spring Data Page<T> */
@@ -125,6 +127,7 @@ export interface MapListingDto {
   coverPublicId: string | null
   coverUrl: string | null
   distanceKm: number | null
+  listerId: number
 }
 
 export interface ListingMapFilters {

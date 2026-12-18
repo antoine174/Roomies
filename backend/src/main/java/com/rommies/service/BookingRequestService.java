@@ -47,6 +47,7 @@ public class BookingRequestService {
 
         Listing listing = listingRepository.findById(dto.listId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        requireNotHiddenByBan(listing);
 
         if (dto.peopleCount() > listing.getAvailableSpots()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -92,6 +93,7 @@ public class BookingRequestService {
 
         Listing listing = listingRepository.findById(request.getListId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        requireNotHiddenByBan(listing);
 
         if (dto.peopleCount() > listing.getAvailableSpots()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -157,5 +159,9 @@ public class BookingRequestService {
                 saved.isRenewable(),
                 updated
         ));
+    private void requireNotHiddenByBan(Listing listing) {
+        if (listing.isHiddenByBan()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
+        }
     }
 }

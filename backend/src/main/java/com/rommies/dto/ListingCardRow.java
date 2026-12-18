@@ -19,5 +19,6 @@ public record ListingCardRow(
         String governateName,
         String areaName,
         String coverPublicId,
-        String coverFormat
+        String coverFormat,
+        Long listerId
 ) {}

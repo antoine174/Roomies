@@ -1,6 +1,6 @@
 package com.rommies.entity;
 
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.enums.ListingType;
@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
@@ -75,4 +76,16 @@ public class Listing {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ListingStatus status = ListingStatus.PENDING;
+
+    @JsonIgnore
+    @Column(name = "is_hidden_by_ban", nullable = false)
+    private boolean hiddenByBan;
+
+    @JsonIgnore
+    @Column(name = "hidden_reason", columnDefinition = "text")
+    private String hiddenReason;
+
+    @JsonIgnore
+    @Column(name = "hidden_at")
+    private Instant hiddenAt;
 }
