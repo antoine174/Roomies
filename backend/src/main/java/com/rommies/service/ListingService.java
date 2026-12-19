@@ -11,12 +11,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.rommies.dto.AdminListingDto;
+import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.CreateListingRequest;
 import com.rommies.dto.ListingCardDto;
+import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.ListingFilterDto;
+import com.rommies.dto.ListingRatingSummaryDto;
 import com.rommies.dto.ListingResponse;
 import com.rommies.dto.MapListingDto;
+import com.rommies.dto.MapListingRow;
 import com.rommies.dto.MyListingDto;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
@@ -60,8 +65,6 @@ public class ListingService {
             ListingRepository listingRepository,
             ListingMediaRepository listingMediaRepository,
             ListingRatingRepository listingRatingRepository,
-            ListingMapper listingMapper
-    ) {
             ListingMapper listingMapper,
             UserRepository userRepository) {
         this.listingRepository = listingRepository;
@@ -277,5 +280,4 @@ public class ListingService {
                     r.getAreaName(),
                     r.getCoverUrl()));
     }
-}
 }

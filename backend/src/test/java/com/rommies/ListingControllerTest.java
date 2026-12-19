@@ -193,7 +193,7 @@ class ListingControllerTest {
     ListingCardDto card = new ListingCardDto(
         1L, "Shared room near Engineering Faculty", BigDecimal.valueOf(2500), 2, 2,
         2, true, LocalDate.of(2026, 12, 1), ListingType.SHARED_ROOM, GenderRestriction.ANY,
-        "Alexandria", "Camp Caesar", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 2L
+        "Alexandria", "Camp Caesar", "https://res.cloudinary.com/demo/image/upload/listings/1/cover.jpg", 2L, null, 0L
     );
     when(listingService.searchListings(any(ListingFilterDto.class)))
         .thenReturn(new PageImpl<>(List.of(card), PageRequest.of(1, 6), 1));

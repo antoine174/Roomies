@@ -1,6 +1,7 @@
 package com.rommies.controller;
 
 import com.rommies.dto.CreateListingRequest;
+import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingFilterDto;
@@ -11,9 +12,9 @@ import com.rommies.entity.User;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.repository.UserRepository;
-import com.rommies.enums.GenderRestriction;
 import com.rommies.service.ListingService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -30,9 +32,12 @@ import java.util.List;
 public class ListingController {
 
     private final ListingService listingService;
+    private final UserRepository userRepository;
 
-    public ListingController(ListingService listingService) {
+    @Autowired
+    public ListingController(ListingService listingService, UserRepository userRepository) {
         this.listingService = listingService;
+        this.userRepository = userRepository;
     }
 
     @GetMapping
@@ -74,9 +79,9 @@ public class ListingController {
 
     @PostMapping
     public ResponseEntity<ListingResponse> create(
-        @Valid @RequestBody CreateListingRequest request, Principal principal) {
-        Long userId = resolveUserId(principal);
-        ListingResponse created = listingService.createListing(request, userId);
+            @Valid @RequestBody CreateListingRequest request,
+            Authentication authentication) {
+        ListingResponse created = listingService.createListing(request, authentication);
         return ResponseEntity.created(URI.create("/listings/" + created.id())).body(created);
     }
 
@@ -105,10 +110,5 @@ public class ListingController {
             Principal principal) {
         Long userId = resolveUserId(principal);
         return listingService.getListerListings(userId, status, page, size);
-    }
-            @Valid @RequestBody CreateListingRequest request,
-            Authentication authentication) {
-        ListingResponse created = listingService.createListing(request, authentication);
-        return ResponseEntity.created(URI.create("/listings/" + created.id())).body(created);
     }
 }

@@ -307,4 +307,3 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
                                         @Param("status") String status,
                                         Pageable pageable);
 }
-}
