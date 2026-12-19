@@ -59,7 +59,7 @@ class ListingRatingControllerTest {
     @Test
     void getMyRating_requiresAuthentication() throws Exception {
         mockMvc.perform(get("/api/listings/8/ratings/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

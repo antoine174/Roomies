@@ -7,7 +7,6 @@ import ListingDetailsPanel from '../components/ListingDetailsPanel'
 import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
 import { deleteFavorite, getFavoriteIds, saveFavorite } from '../api/favoriteApi'
-import type { ListingCardDto, ListingDetailsDto, PageResponse } from '../types/listing'
 import type { ListingRatingSummaryDto } from '../types/rating'
 import type {
   GenderRestriction,
