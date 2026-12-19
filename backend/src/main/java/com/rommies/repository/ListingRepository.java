@@ -73,7 +73,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
       and (:areaId is null or l.areaId = :areaId)
       and (:type is null or l.type = :type)
       and (:minBeds is null or l.beds >= :minBeds)
-      and (:moveInDate is null or l.availableFrom <= :moveInDate)
+      and (cast(:moveInDate as date) is null or l.availableFrom <= :moveInDate)
       and (:genderRestriction is null or l.genderRestriction = :genderRestriction)
     order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
     """,
@@ -86,7 +86,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
       and (:areaId is null or l.areaId = :areaId)
       and (:type is null or l.type = :type)
       and (:minBeds is null or l.beds >= :minBeds)
-      and (:moveInDate is null or l.availableFrom <= :moveInDate)
+      and (cast(:moveInDate as date) is null or l.availableFrom <= :moveInDate)
       and (:genderRestriction is null or l.genderRestriction = :genderRestriction)
     """)
     Page<ListingCardRow> findFilteredListingsQuery(

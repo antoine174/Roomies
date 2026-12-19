@@ -45,7 +45,9 @@ public class SecurityConfig {
               .authorizeHttpRequests(auth -> auth
                   .requestMatchers(HttpMethod.POST, "/api/reports").authenticated()
                   .requestMatchers("/api/public/**", "/error", "/habits/**", "/users/**").permitAll()
-                  .requestMatchers(HttpMethod.GET, "/listings/**", "/api/listings/*/ratings").permitAll()
+                  .requestMatchers(HttpMethod.GET, "/api/listings/*/ratings").permitAll()
+                  .requestMatchers(HttpMethod.GET, "/api/listings/*/ratings/me").authenticated()
+                  .requestMatchers(HttpMethod.PUT, "/api/listings/*/ratings").authenticated()
                   .requestMatchers(HttpMethod.GET, "/listings/**", "/api/listings/**").permitAll()
                   .requestMatchers("/admin/**").hasAuthority("ADMIN")
                   .requestMatchers("/listings/**", "/api/listings/**").hasAuthority("LISTER")
