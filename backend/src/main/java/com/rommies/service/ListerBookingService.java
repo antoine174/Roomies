@@ -2,6 +2,7 @@ package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.BookingRequestResponseDto;
+import com.rommies.email.BookingDecisionEvent;
 import com.rommies.entity.BookingRequest;
 import com.rommies.entity.Listing;
 import com.rommies.entity.User;
@@ -9,6 +10,7 @@ import com.rommies.enums.BookingStatus;
 import com.rommies.repository.BookingRequestRepository;
 import com.rommies.repository.ListingRepository;
 import com.rommies.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -26,14 +28,17 @@ public class ListerBookingService {
     private final BookingRequestRepository bookingRequestRepository;
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ListerBookingService(
             BookingRequestRepository bookingRequestRepository,
             ListingRepository listingRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ApplicationEventPublisher eventPublisher) {
         this.bookingRequestRepository = bookingRequestRepository;
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public ResponseEntity<?> getRequestsForListing(AuthenticationDto auth, Long listId) {
@@ -95,8 +100,11 @@ public class ListerBookingService {
         request.setStatus(BookingStatus.ACCEPTED);
         BookingRequest saved = bookingRequestRepository.save(request);
 
+        User seeker = userRepository.findById(saved.getUserId()).orElse(null);
+        publishDecisionEvent(saved, listing, lister, seeker);
+
         return ResponseEntity.ok(
-                BookingRequestSupport.toResponseDto(saved, listing.getTitle(), loadSeekerUsername(saved.getUserId())));
+                BookingRequestSupport.toResponseDto(saved, listing.getTitle(), resolveSeekerUsername(saved.getUserId(), seeker)));
     }
 
     @Transactional
@@ -114,8 +122,11 @@ public class ListerBookingService {
         request.setActive(false);
         BookingRequest saved = bookingRequestRepository.save(request);
 
+        User seeker = userRepository.findById(saved.getUserId()).orElse(null);
+        publishDecisionEvent(saved, listing, lister, seeker);
+
         return ResponseEntity.ok(
-                BookingRequestSupport.toResponseDto(saved, listing.getTitle(), loadSeekerUsername(saved.getUserId())));
+                BookingRequestSupport.toResponseDto(saved, listing.getTitle(), resolveSeekerUsername(saved.getUserId(), seeker)));
     }
 
     private BookingRequest loadBookingRequestForUpdate(Long requestId) {
@@ -146,9 +157,25 @@ public class ListerBookingService {
                 .collect(Collectors.toMap(User::getId, User::getUsername));
     }
 
-    private String loadSeekerUsername(Long userId) {
-        return userRepository.findById(userId)
-                .map(User::getUsername)
-                .orElse("User #" + userId);
+    private void publishDecisionEvent(BookingRequest saved, Listing listing, User lister, User seeker) {
+        if (seeker == null || seeker.getEmail() == null || seeker.getEmail().isBlank()) {
+            return;
+        }
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                saved.getRequestId(),
+                listing.getListId(),
+                listing.getTitle(),
+                seeker.getEmail(),
+                seeker.getUsername(),
+                lister.getUsername(),
+                saved.getPeopleCount(),
+                saved.getEndDate(),
+                saved.isRenewable(),
+                saved.getStatus()
+        ));
+    }
+
+    private String resolveSeekerUsername(Long userId, User seeker) {
+        return seeker != null ? seeker.getUsername() : "User #" + userId;
     }
 }

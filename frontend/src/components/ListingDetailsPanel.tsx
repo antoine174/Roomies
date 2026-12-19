@@ -1,28 +1,42 @@
-import type { ReactNode, RefObject } from 'react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import type { ListingDetailsDto } from '../types/listing'
+import type { ListingRatingSummaryDto } from '../types/rating'
+import { Link } from 'react-router-dom'
+import ListingComments from './ListingComments'
+import ListingRatingBadge from './ListingRatingBadge'
+import ListingRatingSection, { type UserRatingUpdate } from './ListingRatingSection'
+import ReportAction from './ReportAction'
 import { formatGender, formatType } from '../utils/listingFormat'
 
 interface ListingDetailsPanelProps {
   loading: boolean
   details: ListingDetailsDto | null
-  isFavorited: boolean
+  isFavorited?: boolean
   favoriteBusy?: boolean
-  onToggleFavorite: (id: number) => void
+  onToggleFavorite?: (id: number) => void
+  onRatingUpdated?: (summary: ListingRatingSummaryDto) => void
   onClose: () => void
   panelRef?: RefObject<HTMLElement | null>
+  showFavoriteAction?: boolean
+  showCommunitySections?: boolean
   children?: ReactNode
 }
 
 export default function ListingDetailsPanel({
   loading,
   details,
-  isFavorited,
+  isFavorited = false,
   favoriteBusy = false,
   onToggleFavorite,
+  onRatingUpdated,
   onClose,
   panelRef,
+  showFavoriteAction = true,
+  showCommunitySections = true,
   children,
 }: ListingDetailsPanelProps) {
+  const [latestUserRating, setLatestUserRating] = useState<UserRatingUpdate | null>(null)
+
   if (!loading && !details) {
     return null
   }
@@ -41,22 +55,44 @@ export default function ListingDetailsPanel({
                     'LISTING DETAILS'}
                 </span>
                 <h2 className="details-title">{details.title}</h2>
-                {details.addressDetails && (
-                  <p className="details-address">{details.addressDetails}</p>
-                )}
+                <div className="details-sub-meta">
+                  {details.addressDetails && (
+                    <p className="details-address">{details.addressDetails}</p>
+                  )}
+                  <ListingRatingBadge
+                    averageRating={details.averageRating}
+                    ratingCount={details.ratingCount}
+                    showEmpty
+                    size="sm"
+                  />
+                </div>
               </div>
 
               <div className="details-head-actions">
-                <button
-                  type="button"
-                  className={`btn-editorial-ghost btn-sm fav-detail-btn ${
-                    isFavorited ? 'is-favorited' : ''
-                  }`}
-                  disabled={favoriteBusy}
-                  onClick={() => onToggleFavorite(details.id)}
+                <Link
+                  to={`/profile/${details.listerId}`}
+                  className="btn-editorial-ghost btn-sm"
                 >
-                  {isFavorited ? 'Saved in Favorites' : 'Save to Favorites'}
-                </button>
+                  Lister profile
+                </Link>
+                <ReportAction
+                  targetType="LISTING"
+                  targetId={details.id}
+                  targetOwnerId={details.listerId}
+                  targetLabel={details.title}
+                />
+                {showFavoriteAction && onToggleFavorite && (
+                  <button
+                    type="button"
+                    className={`btn-editorial-ghost btn-sm fav-detail-btn ${
+                      isFavorited ? 'is-favorited' : ''
+                    }`}
+                    disabled={favoriteBusy}
+                    onClick={() => onToggleFavorite(details.id)}
+                  >
+                    {isFavorited ? 'Saved in Favorites' : 'Save to Favorites'}
+                  </button>
+                )}
                 <button type="button" className="btn-editorial-ghost btn-sm" onClick={onClose}>
                   Close ×
                 </button>
@@ -123,6 +159,21 @@ export default function ListingDetailsPanel({
             )}
 
             {children}
+            {showCommunitySections && (
+              <>
+                <ListingRatingSection
+                  listingId={details.id}
+                  initialAverageRating={details.averageRating}
+                  initialRatingCount={details.ratingCount}
+                  onRatingUpdated={onRatingUpdated}
+                  onUserRatingChange={setLatestUserRating}
+                />
+                <ListingComments
+                  listingId={details.id}
+                  latestUserRating={latestUserRating}
+                />
+              </>
+            )}
           </>
         )
       )}

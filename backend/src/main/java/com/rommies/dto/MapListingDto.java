@@ -25,5 +25,8 @@ public record MapListingDto(
         String governateName,
         String coverPublicId,
         String coverUrl,
-        Double distanceKm
+        Double distanceKm,
+        Long listerId,
+        Double averageRating,
+        long ratingCount
 ) {}

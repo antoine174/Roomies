@@ -1,57 +1,151 @@
 package com.rommies.repository;
 
-import com.rommies.dto.AdminListingRow;
-import com.rommies.dto.ListingCardRow;
-import com.rommies.dto.ListingDetailsRow;
-import com.rommies.dto.MapListingRow;
-import com.rommies.entity.Listing;
-import com.rommies.enums.ListingStatus;
-import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
+import com.rommies.dto.AdminListingRow;
+import com.rommies.dto.ListingCardRow;
+import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.ListingFilterDto;
+import com.rommies.dto.MapListingRow;
+import com.rommies.dto.MyListingRow;
+import com.rommies.entity.Listing;
+import com.rommies.enums.GenderRestriction;
+import com.rommies.enums.ListingStatus;
+import com.rommies.enums.ListingType;
+
+import jakarta.persistence.LockModeType;
 
 // listing (joined with area and governate)
 public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Query(value = """
     select new com.rommies.dto.ListingCardRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
-        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format)
+        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format, l.listUserId)
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
     left join ListingMedia m on m.listId = l.listId and m.cover = true
     where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
     """,
     countQuery = """
     select count(l) from Listing l
     where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     """)
     Page<ListingCardRow> findHomeListings(Pageable pageable);
+
+    default Page<ListingCardRow> findFilteredListings(ListingFilterDto filter, Pageable pageable) {
+        return findFilteredListingsQuery(
+                filter.getMinPrice(),
+                filter.getMaxPrice(),
+                filter.getAreaId(),
+                filter.getType(),
+                filter.getMinBeds(),
+                filter.getMoveInDate(),
+                filter.getGenderRestriction(),
+                pageable
+        );
+    }
+
+    @Query(value = """
+    select new com.rommies.dto.ListingCardRow(
+        l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
+        l.type, l.genderRestriction, g.name, a.name, m.publicId, m.format, l.listUserId)
+    from Listing l
+    left join Area a on a.id = l.areaId
+    left join Governate g on g.id = a.governateId
+    left join ListingMedia m on m.listId = l.listId and m.cover = true
+    where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
+      and (:minPrice is null or l.price >= :minPrice)
+      and (:maxPrice is null or l.price <= :maxPrice)
+      and (:areaId is null or l.areaId = :areaId)
+      and (:type is null or l.type = :type)
+      and (:minBeds is null or l.beds >= :minBeds)
+      and (cast(:moveInDate as date) is null or l.availableFrom <= :moveInDate)
+      and (:genderRestriction is null or l.genderRestriction = :genderRestriction)
+    order by case when l.availableSpots > 0 then 0 else 1 end, l.listId desc
+    """,
+    countQuery = """
+    select count(l) from Listing l
+    where l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
+      and (:minPrice is null or l.price >= :minPrice)
+      and (:maxPrice is null or l.price <= :maxPrice)
+      and (:areaId is null or l.areaId = :areaId)
+      and (:type is null or l.type = :type)
+      and (:minBeds is null or l.beds >= :minBeds)
+      and (cast(:moveInDate as date) is null or l.availableFrom <= :moveInDate)
+      and (:genderRestriction is null or l.genderRestriction = :genderRestriction)
+    """)
+    Page<ListingCardRow> findFilteredListingsQuery(
+            @Param("minPrice") BigDecimal minPrice,
+            @Param("maxPrice") BigDecimal maxPrice,
+            @Param("areaId") Long areaId,
+            @Param("type") ListingType type,
+            @Param("minBeds") Integer minBeds,
+            @Param("moveInDate") LocalDate moveInDate,
+            @Param("genderRestriction") GenderRestriction genderRestriction,
+            Pageable pageable
+    );
 
     @Query("""
     select new com.rommies.dto.ListingDetailsRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
         l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
-        g.name, a.name)
+        g.name, a.name, l.listUserId)
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
-    where l.listId = :id and l.status = com.rommies.enums.ListingStatus.APPROVED
+    where l.listId = :id
+      and l.status = com.rommies.enums.ListingStatus.APPROVED
+      and l.hiddenByBan = false
     """)
     Optional<ListingDetailsRow> findDetailsById(@Param("id") Long id);
+
+    @Query("""
+    select new com.rommies.dto.ListingDetailsRow(
+        l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
+        l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
+        g.name, a.name, l.listUserId)
+    from Listing l
+    left join Area a on a.id = l.areaId
+    left join Governate g on g.id = a.governateId
+    where l.listId = :id
+      and l.listUserId = :userId
+    """)
+    Optional<ListingDetailsRow> findOwnerDetailsById(@Param("id") Long id, @Param("userId") Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Listing l where l.listId = :id")
     Optional<Listing> findByIdForUpdate(@Param("id") Long id);
+
+    @Modifying
+    @Query(value = """
+            update listing
+            set is_hidden_by_ban = true, hidden_reason = :reason, hidden_at = :hiddenAt
+            where list_user_id = :ownerId
+              and status in ('APPROVED', 'PENDING')
+              and is_hidden_by_ban = false
+            """, nativeQuery = true)
+    int hideApprovedListingsByOwnerId(
+            @Param("ownerId") Long ownerId,
+            @Param("reason") String reason,
+            @Param("hiddenAt") java.time.Instant hiddenAt
+    );
 
     @Query(value = """
     SELECT * FROM (
@@ -69,6 +163,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
             l.type AS type,
             l.gender_restriction AS genderRestriction,
             l.area_id AS areaId,
+            l.list_user_id AS listerId,
             a.area_name AS areaName,
             g.governate_name AS governateName,
             m.public_id AS coverPublicId,
@@ -87,6 +182,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
         LEFT JOIN governate g ON g.governate_id = a.governate_id
         LEFT JOIN listing_media m ON m.list_id = l.list_id AND m.is_cover = TRUE
         WHERE l.status = 'APPROVED'
+          AND l.is_hidden_by_ban = FALSE
           AND l.latitude IS NOT NULL
           AND l.longitude IS NOT NULL
           AND l.latitude BETWEEN :minLat AND :maxLat
@@ -129,6 +225,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
         l.type AS type,
         l.gender_restriction AS genderRestriction,
         l.area_id AS areaId,
+        l.list_user_id AS listerId,
         a.area_name AS areaName,
         g.governate_name AS governateName,
         m.public_id AS coverPublicId,
@@ -139,6 +236,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     LEFT JOIN governate g ON g.governate_id = a.governate_id
     LEFT JOIN listing_media m ON m.list_id = l.list_id AND m.is_cover = TRUE
     WHERE l.status = 'APPROVED'
+      AND l.is_hidden_by_ban = FALSE
       AND l.latitude IS NOT NULL
       AND l.longitude IS NOT NULL
       AND l.latitude BETWEEN :minLat AND :maxLat
@@ -182,11 +280,45 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     select new com.rommies.dto.ListingDetailsRow(
         l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
         l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
-        g.name, a.name)
+        g.name, a.name, l.listUserId)
     from Listing l
     left join Area a on a.id = l.areaId
     left join Governate g on g.id = a.governateId
     where l.listId = :id
     """)
     Optional<ListingDetailsRow> findAdminDetailsById(@Param("id") Long id);
+
+    @Query(value = """
+        SELECT l.list_id         AS id,
+               l.title           AS title,
+               l.price           AS price,
+               l.type            AS type,
+               l.status          AS status,
+               l.capacity        AS capacity,
+               l.available_spots AS availableSpots,
+               l.beds            AS beds,
+               l.available_from  AS availableFrom,
+               l.count_flags     AS countFlags,
+               a.area_name       AS areaName,
+               (SELECT m.public_id FROM listing_media m
+                 WHERE m.list_id = l.list_id
+                 ORDER BY m.is_cover DESC, m.position ASC LIMIT 1) AS coverPublicId,
+               (SELECT m.format FROM listing_media m
+                 WHERE m.list_id = l.list_id
+                 ORDER BY m.is_cover DESC, m.position ASC LIMIT 1) AS coverFormat
+          FROM listing l
+          LEFT JOIN area a ON a.area_id = l.area_id
+         WHERE l.list_user_id = :userId
+           AND (CAST(:status AS VARCHAR) IS NULL OR l.status = CAST(:status AS VARCHAR))
+         ORDER BY l.list_id DESC
+        """,
+        countQuery = """
+        SELECT COUNT(*) FROM listing l
+         WHERE l.list_user_id = :userId
+           AND (CAST(:status AS VARCHAR) IS NULL OR l.status = CAST(:status AS VARCHAR))
+        """,
+            nativeQuery = true)
+    Page<MyListingRow> findByLister(@Param("userId") Long userId,
+                                    @Param("status") String status,
+                                    Pageable pageable);
 }

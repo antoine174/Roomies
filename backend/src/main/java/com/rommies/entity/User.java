@@ -2,6 +2,7 @@ package com.rommies.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.rommies.enums.AccountStatus;
 import com.rommies.enums.Role;
 
 import jakarta.persistence.*;
@@ -10,6 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -46,6 +48,35 @@ public class User {
 
     @Column(name = "phone_number")
     private String phoneNumber;
+
+    @Enumerated(EnumType.STRING)
+    @JsonIgnore
+    @Column(name = "account_status", nullable = false, length = 30)
+    private AccountStatus accountStatus = AccountStatus.ACTIVE;
+
+    @JsonIgnore
+    @Column(name = "banned_at")
+    private Instant bannedAt;
+
+    @JsonIgnore
+    @Column(name = "banned_by")
+    private Long bannedBy;
+
+    @JsonIgnore
+    @Column(name = "ban_reason", columnDefinition = "text")
+    private String banReason;
+
+    @JsonIgnore
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
+    @JsonIgnore
+    @Column(name = "is_verified", nullable = false)
+    private boolean isVerified = false;
+
+    @JsonIgnore
+    @Column(name = "gov_id_image", columnDefinition = "text")
+    private String govIdImage;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(

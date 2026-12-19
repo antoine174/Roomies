@@ -1,0 +1,9 @@
+scam-alert:
+  evaluation:
+    window: 7d
+    unique-reporter-threshold: 5
+    immediate-scam-reporter-threshold: 1
+    immediate-scam-severity: HIGH
+    medium-severity-report-count: 3
+    high-severity-report-count: 5
+    critical-severity-report-count: 10

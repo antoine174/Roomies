@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import Navbar from '../components/Navbar'
 import HabitIcon from '../components/HabitIcon'
+import ReportAction from '../components/ReportAction'
 import { useAuth } from '../context/AuthContext'
 import { createHabit, getAllHabits, getHabitsByCategory } from '../api/habitApi'
 import { getMyHabits, updateMyHabits } from '../api/userApi'
@@ -202,6 +203,12 @@ export default function ProfilePage() {
                     <dd>{selectedIds.size}</dd>
                   </div>
                 </dl>
+                <ReportAction
+                  targetType="ACCOUNT"
+                  targetId={user.id}
+                  targetOwnerId={user.id}
+                  targetLabel={`${user.username}'s profile`}
+                />
               </>
             )}
           </section>

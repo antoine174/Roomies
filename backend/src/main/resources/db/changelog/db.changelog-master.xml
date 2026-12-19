@@ -6,5 +6,16 @@
         https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <include file="data.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/reports.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/comments.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/report-rate-limits.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/comment-listings.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/scam-alerts.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/moderation-audit-logs.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/user-listing-ban-state.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/listing-ratings.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/user-lister-verification.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/lister-verification-docs.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/seed-admin-antonyos.sql" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

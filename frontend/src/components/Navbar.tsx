@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { signOut } from 'firebase/auth'
+import { Clock } from 'lucide-react'
 import { auth } from '../firebase'
 import { useAuth } from '../context/AuthContext'
 
@@ -60,13 +61,35 @@ export default function Navbar() {
               Upload Listing
             </NavLink>
           )}
+          {user?.role === 'LISTER' && (
+            <NavLink
+              to="/my-listings"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              My Listings
+            </NavLink>
+          )}
         {user?.role === 'ADMIN' && (
-          <NavLink
-            to="/admin/listings"
-            className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
-          >
-            Admin
-          </NavLink>
+          <>
+            <NavLink
+              to="/admin/listings"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Admin listings
+            </NavLink>
+            <NavLink
+              to="/admin/alerts"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Scam alerts
+            </NavLink>
+            <NavLink
+              to="/admin/verifications"
+              className={({ isActive }) => `workspace-nav-btn ${isActive ? 'is-active' : ''}`}
+            >
+              Verifications
+            </NavLink>
+          </>
         )}
           <NavLink
             to="/profile"
@@ -82,6 +105,12 @@ export default function Navbar() {
           <div className="user-chip hide-sm">
             <span className="user-chip-name">{user.username}</span>
             <span className="role-stamp">{user.role}</span>
+            {user.role === 'LISTER' && !user.isVerified && (
+              <span className="status-pill is-pending nav-pending-badge">
+                <Clock size={11} aria-hidden="true" />
+                Pending Verification
+              </span>
+            )}
           </div>
         )}
         <button type="button" className="btn-editorial-ghost btn-sm" onClick={handleLogout}>

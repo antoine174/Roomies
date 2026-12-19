@@ -13,6 +13,7 @@ import com.rommies.enums.Role;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.FavoriteRepository;
 import com.rommies.repository.ListingMediaRepository;
+import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,7 @@ class FavoriteServiceTest {
     @Mock UserRepository userRepository;
     @Mock FavoriteRepository favoriteRepository;
     @Mock ListingMediaRepository listingMediaRepository;
+    @Mock ListingRatingRepository listingRatingRepository;
 
     private FavoriteService favoriteService;
     private AuthenticationDto authDto;
@@ -54,6 +56,7 @@ class FavoriteServiceTest {
                 userRepository,
                 favoriteRepository,
                 listingMediaRepository,
+                listingRatingRepository,
                 new ListingMapper("test-cloud"));
         authDto = new AuthenticationDto("seeker@example.com", "uid_seeker");
         user = new User(5L, "uid_seeker", "seeker", "seeker@example.com", Role.SEEKER, null, null);
@@ -186,6 +189,21 @@ class FavoriteServiceTest {
         assertThatThrownBy(() -> favoriteService.saveFavorite(authDto, 2L))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void saveFavorite_throwsNotFound_whenListingWasHiddenByBan() {
+        Listing hidden = new Listing();
+        hidden.setListId(3L);
+        hidden.setStatus(ListingStatus.APPROVED);
+        hidden.setHiddenByBan(true);
+        when(userRepository.findByFirebaseUid("uid_seeker")).thenReturn(Optional.of(user));
+        when(favoriteRepository.findById(3L)).thenReturn(Optional.of(hidden));
+
+        assertThatThrownBy(() -> favoriteService.saveFavorite(authDto, 3L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(userRepository, never()).save(any());
     }
 
     @Test

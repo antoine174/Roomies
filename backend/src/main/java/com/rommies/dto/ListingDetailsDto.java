@@ -23,5 +23,8 @@ public record ListingDetailsDto(
         BigDecimal latitude,
         String governateName,
         String areaName,
-        List<String> imageUrls          //
+        List<String> imageUrls,          //
+        Long listerId,
+        Double averageRating,
+        long ratingCount
 ) {}

@@ -15,6 +15,12 @@ import Navbar from '../components/Navbar'
 import MapSearchBar from '../components/MapSearchBar'
 import MapListingCard from '../components/MapListingCard'
 import ListingMap, { type MapAnchor, type MapBounds } from '../components/ListingMap'
+import ListingComments from '../components/ListingComments'
+import ListingRatingBadge from '../components/ListingRatingBadge'
+import ListingRatingSection, { type UserRatingUpdate } from '../components/ListingRatingSection'
+import ReportAction from '../components/ReportAction'
+import type { ListingRatingSummaryDto } from '../types/rating'
+import { Link } from 'react-router-dom'
 import { getListingDetails, getListingsInBounds, getNearbyListings } from '../api/listingApi'
 import {
   fetchCommuteRoute,
@@ -144,6 +150,31 @@ export default function ExploreMapPage() {
     }
     return () => abortRef.current?.abort()
   }, [anchor, filters, runBounds, runNearby])
+
+  const [latestUserRating, setLatestUserRating] = useState<UserRatingUpdate | null>(null)
+
+  function handleRatingUpdated(summary: ListingRatingSummaryDto) {
+    setDetails(prev =>
+      prev && prev.id === summary.listingId
+        ? {
+            ...prev,
+            averageRating: summary.averageRating,
+            ratingCount: summary.ratingCount,
+          }
+        : prev
+    )
+    setListings(prev =>
+      prev.map(item =>
+        item.id === summary.listingId
+          ? {
+              ...item,
+              averageRating: summary.averageRating,
+              ratingCount: summary.ratingCount,
+            }
+          : item
+      )
+    )
+  }
 
   const selectedListing = listings.find(l => l.id === selectedId) ?? null
 
@@ -449,9 +480,28 @@ export default function ExploreMapPage() {
                           {[details.areaName, details.governateName].filter(Boolean).join(' · ') || 'LISTING'}
                         </span>
                         <h2 className="details-title">{details.title}</h2>
-                        {details.addressDetails && (
-                          <p className="details-address">{details.addressDetails}</p>
-                        )}
+                        <div className="details-sub-meta">
+                          {details.addressDetails && (
+                            <p className="details-address">{details.addressDetails}</p>
+                          )}
+                          <ListingRatingBadge
+                            averageRating={details.averageRating}
+                            ratingCount={details.ratingCount}
+                            showEmpty
+                            size="sm"
+                          />
+                        </div>
+                        <div className="details-profile-actions">
+                          <Link to={`/profile/${details.listerId}`} className="listing-profile-link">
+                            Lister profile
+                          </Link>
+                          <ReportAction
+                            targetType="LISTING"
+                            targetId={details.id}
+                            targetOwnerId={details.listerId}
+                            targetLabel={details.title}
+                          />
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -498,6 +548,17 @@ export default function ExploreMapPage() {
                         <p>{details.rentalTerms}</p>
                       </div>
                     )}
+                    <ListingRatingSection
+                      listingId={details.id}
+                      initialAverageRating={details.averageRating}
+                      initialRatingCount={details.ratingCount}
+                      onRatingUpdated={handleRatingUpdated}
+                      onUserRatingChange={setLatestUserRating}
+                    />
+                    <ListingComments
+                      listingId={details.id}
+                      latestUserRating={latestUserRating}
+                    />
                   </>
                 )
               )}

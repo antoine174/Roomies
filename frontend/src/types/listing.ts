@@ -17,6 +17,9 @@ export interface ListingCardDto {
   governateName: string | null
   areaName: string | null
   coverUrl: string | null
+  listerId: number
+  averageRating: number | null
+  ratingCount: number
 }
 
 /** Mirrors backend com.rommies.dto.ListingDetailsDto */
@@ -38,6 +41,9 @@ export interface ListingDetailsDto {
   governateName: string | null
   areaName: string | null
   imageUrls: string[]
+  listerId: number
+  averageRating: number | null
+  ratingCount: number
 }
 
 /** Mirrors Spring Data Page<T> */
@@ -125,6 +131,9 @@ export interface MapListingDto {
   coverPublicId: string | null
   coverUrl: string | null
   distanceKm: number | null
+  listerId: number
+  averageRating: number | null
+  ratingCount: number
 }
 
 export interface ListingMapFilters {
@@ -133,6 +142,18 @@ export interface ListingMapFilters {
   genderRestriction?: GenderRestriction
   areaId?: number
 }
+
+/** Mirrors backend com.rommies.dto.ListingFilterDto */
+export interface ListingSearchFilters {
+  minPrice?: number
+  maxPrice?: number
+  areaId?: number
+  type?: ListingType
+  minBeds?: number
+  moveInDate?: string
+  genderRestriction?: GenderRestriction
+}
+
 /** Mirrors backend com.rommies.dto.AdminListingDto */
 export interface AdminListingDto {
   id: number
@@ -142,4 +163,20 @@ export interface AdminListingDto {
   listerId: number
   governateName: string | null
   areaName: string | null
+}
+
+/** Mirrors backend com.rommies.dto.MyListingDto */
+export interface MyListing {
+  id: number
+  title: string
+  price: number
+  type: ListingType
+  status: ListingStatus
+  capacity: number
+  availableSpots: number
+  beds: number | null
+  availableFrom: string | null
+  countFlags: number
+  areaName: string | null
+  coverUrl: string | null
 }

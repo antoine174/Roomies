@@ -2,8 +2,10 @@ package com.rommies.service;
 
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.ListingCardDto;
+import com.rommies.dto.ListingCardRow;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.ListingRatingSummaryDto;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.entity.User;
@@ -11,6 +13,7 @@ import com.rommies.enums.ListingStatus;
 import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.FavoriteRepository;
 import com.rommies.repository.ListingMediaRepository;
+import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
@@ -21,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class FavoriteService {
@@ -28,23 +32,38 @@ public class FavoriteService {
     private final UserRepository userRepository;
     private final FavoriteRepository favoriteRepository;
     private final ListingMediaRepository listingMediaRepository;
+    private final ListingRatingRepository listingRatingRepository;
     private final ListingMapper listingMapper;
 
     public FavoriteService(
             UserRepository userRepository,
             FavoriteRepository favoriteRepository,
             ListingMediaRepository listingMediaRepository,
+            ListingRatingRepository listingRatingRepository,
             ListingMapper listingMapper) {
         this.userRepository = userRepository;
         this.favoriteRepository = favoriteRepository;
         this.listingMediaRepository = listingMediaRepository;
+        this.listingRatingRepository = listingRatingRepository;
         this.listingMapper = listingMapper;
     }
 
     public Page<ListingCardDto> getFavoriteListings(AuthenticationDto authenticationDto, int page, int size) {
         User user = resolveUser(authenticationDto);
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
-        return favoriteRepository.findFavoriteListings(user.getId(), pageable).map(listingMapper::toCard);
+        Page<ListingCardRow> rows = favoriteRepository.findFavoriteListings(user.getId(), pageable);
+        Map<Long, ListingRatingSummaryDto> ratings = ListingRatingService.summarizeByListingIds(
+                listingRatingRepository,
+                rows.getContent().stream().map(ListingCardRow::id).toList()
+        );
+        return rows.map(row -> {
+            ListingRatingSummaryDto summary = ratings.get(row.id());
+            return listingMapper.toCard(
+                    row,
+                    summary != null ? summary.averageRating() : null,
+                    summary != null ? summary.ratingCount() : 0L
+            );
+        });
     }
 
     public ListingDetailsDto getFavoriteListingDetails(AuthenticationDto authenticationDto, Long listingId) {
@@ -52,7 +71,8 @@ public class FavoriteService {
         ListingDetailsRow row = favoriteRepository.findFavoriteDetailsById(user.getId(), listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Favorite listing not found"));
         List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(listingId);
-        return listingMapper.toDetails(row, media);
+        ListingRatingSummaryDto summary = ListingRatingService.summarizeListing(listingRatingRepository, listingId);
+        return listingMapper.toDetails(row, media, summary.averageRating(), summary.ratingCount());
     }
 
     public List<Long> getFavoriteListingIds(AuthenticationDto authenticationDto) {
@@ -65,7 +85,7 @@ public class FavoriteService {
         User user = resolveUser(authenticationDto);
         Listing listing = favoriteRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
-        if (listing.getStatus() == ListingStatus.DECLINED) {
+        if (listing.getStatus() == ListingStatus.DECLINED || listing.isHiddenByBan()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         }
 
