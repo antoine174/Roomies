@@ -151,6 +151,15 @@ public class ListingService {
         return listingMapper.toDetails(row, media, summary.averageRating(), summary.ratingCount());
     }
 
+    public ListingDetailsDto getMyListingDetails(Long id, Authentication authentication) {
+        User user = resolveAuthenticatedUser(authentication);
+        ListingDetailsRow row = listingRepository.findOwnerDetailsById(id, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+        List<ListingMedia> media = listingMediaRepository.findByListIdOrderByCoverDescPositionAsc(id);
+        ListingRatingSummaryDto summary = ListingRatingService.summarizeListing(listingRatingRepository, id);
+        return listingMapper.toDetails(row, media, summary.averageRating(), summary.ratingCount());
+    }
+
     public List<MapListingDto> getNearbyListings(
             double lat,
             double lng,

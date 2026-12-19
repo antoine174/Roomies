@@ -64,6 +64,11 @@ export function getListingDetails(id: number): Promise<ListingDetailsDto> {
   return apiRequest<ListingDetailsDto>(`/listings/${id}`)
 }
 
+/** GET /listings/mine/{id} */
+export function getMyListingDetails(id: number): Promise<ListingDetailsDto> {
+  return apiRequest<ListingDetailsDto>(`/listings/mine/${id}`)
+}
+
 /** POST /listings */
 export function createListing(request: CreateListingRequest): Promise<ListingResponse> {
   return apiRequest<ListingResponse>('/listings', {
@@ -235,7 +240,7 @@ export function getMyListings(
 
   return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params.toString()}`)
 }
-  
+
 export function isListerNotVerifiedError(err: unknown): boolean {
   return (
     typeof err === 'object' &&
