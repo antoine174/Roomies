@@ -5,6 +5,7 @@ export interface CommentDto {
   username: string
   content: string
   createdAt: string
+  rating?: number | null
 }
 
 export interface CreateCommentRequest {

@@ -62,11 +62,7 @@ class ListingServiceTest {
   @BeforeEach
   void setUp() {
     listingService = new ListingService(
-            listingRepository,
-            listingMediaRepository,
-            listingRatingRepository,
-            new ListingMapper("test-cloud"),
-            userRepository);
+            listingRepository, listingMediaRepository, listingRatingRepository, new ListingMapper("test-cloud"), userRepository);
   }
 
   private static Authentication authFor(String uid, String email, Role role) {

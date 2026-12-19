@@ -1,10 +1,10 @@
-import type { ReactNode, RefObject } from 'react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import type { ListingDetailsDto } from '../types/listing'
 import type { ListingRatingSummaryDto } from '../types/rating'
 import { Link } from 'react-router-dom'
 import ListingComments from './ListingComments'
 import ListingRatingBadge from './ListingRatingBadge'
-import ListingRatingSection from './ListingRatingSection'
+import ListingRatingSection, { type UserRatingUpdate } from './ListingRatingSection'
 import ReportAction from './ReportAction'
 import { formatGender, formatType } from '../utils/listingFormat'
 
@@ -31,6 +31,8 @@ export default function ListingDetailsPanel({
   panelRef,
   children,
 }: ListingDetailsPanelProps) {
+  const [latestUserRating, setLatestUserRating] = useState<UserRatingUpdate | null>(null)
+
   if (!loading && !details) {
     return null
   }
@@ -156,8 +158,12 @@ export default function ListingDetailsPanel({
               initialAverageRating={details.averageRating}
               initialRatingCount={details.ratingCount}
               onRatingUpdated={onRatingUpdated}
+              onUserRatingChange={setLatestUserRating}
             />
-            <ListingComments listingId={details.id} />
+            <ListingComments
+              listingId={details.id}
+              latestUserRating={latestUserRating}
+            />
           </>
         )
       )}

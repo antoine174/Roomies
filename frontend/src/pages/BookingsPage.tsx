@@ -474,7 +474,7 @@ export default function BookingsPage() {
                         className="btn-editorial-ghost btn-sm"
                       >
                         {isSeeker && req.status === 'ACCEPTED'
-                          ? 'Rate Listing →'
+                          ? 'Rate & Comment →'
                           : 'View Residence →'}
                       </Link>
                       {isSeeker && isPendingActive && (

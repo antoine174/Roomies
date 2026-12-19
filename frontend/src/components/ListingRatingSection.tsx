@@ -6,11 +6,18 @@ import { useAuth } from '../context/AuthContext'
 import type { ListingRatingSummaryDto } from '../types/rating'
 import ListingRatingBadge from './ListingRatingBadge'
 
+export interface UserRatingUpdate {
+  listingId: number
+  userId: number
+  score: number
+}
+
 interface ListingRatingSectionProps {
   listingId: number
   initialAverageRating?: number | null
   initialRatingCount?: number
   onRatingUpdated?: (summary: ListingRatingSummaryDto) => void
+  onUserRatingChange?: (update: UserRatingUpdate) => void
 }
 
 function extractRatingError(err: unknown, fallback: string): string {
@@ -36,6 +43,7 @@ export default function ListingRatingSection({
   initialAverageRating = null,
   initialRatingCount = 0,
   onRatingUpdated,
+  onUserRatingChange,
 }: ListingRatingSectionProps) {
   const { user } = useAuth()
   const location = useLocation()
@@ -146,6 +154,11 @@ export default function ListingRatingSection({
         text: `Saved your rating: ${updated.userRating} / 5.`,
       })
       onRatingUpdated?.(nextSummary)
+      onUserRatingChange?.({
+        listingId: updated.listingId,
+        userId: user.id,
+        score: updated.userRating,
+      })
     } catch (err) {
       setRatingNotice({
         listingId,

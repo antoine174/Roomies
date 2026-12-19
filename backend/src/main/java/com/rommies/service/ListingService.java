@@ -111,19 +111,7 @@ public class ListingService {
 
     public Page<ListingCardDto> getHomeListings(int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
-        Page<ListingCardRow> rows = listingRepository.findHomeListings(pageable);
-        Map<Long, ListingRatingSummaryDto> ratings = ListingRatingService.summarizeByListingIds(
-                listingRatingRepository,
-                rows.getContent().stream().map(ListingCardRow::id).toList()
-        );
-        return rows.map(row -> {
-            ListingRatingSummaryDto summary = ratings.get(row.id());
-            return listingMapper.toCard(
-                    row,
-                    summary != null ? summary.averageRating() : null,
-                    summary != null ? summary.ratingCount() : 0L
-            );
-        });
+        return mapCardPageWithRatings(listingRepository.findHomeListings(pageable));
     }
 
     public Page<ListingCardDto> searchListings(ListingFilterDto filterDto) {
@@ -147,7 +135,22 @@ public class ListingService {
         int size = filter.getSize() != null ? filter.getSize() : 12;
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
 
-        return listingRepository.findFilteredListings(filter, pageable).map(listingMapper::toCard);
+        return mapCardPageWithRatings(listingRepository.findFilteredListings(filter, pageable));
+    }
+
+    private Page<ListingCardDto> mapCardPageWithRatings(Page<ListingCardRow> rows) {
+        Map<Long, ListingRatingSummaryDto> ratings = ListingRatingService.summarizeByListingIds(
+                listingRatingRepository,
+                rows.getContent().stream().map(ListingCardRow::id).toList()
+        );
+        return rows.map(row -> {
+            ListingRatingSummaryDto summary = ratings.get(row.id());
+            return listingMapper.toCard(
+                    row,
+                    summary != null ? summary.averageRating() : null,
+                    summary != null ? summary.ratingCount() : 0L
+            );
+        });
     }
 
     public ListingDetailsDto getListingDetails(Long id) {
