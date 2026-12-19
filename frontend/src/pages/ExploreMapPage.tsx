@@ -17,7 +17,7 @@ import MapListingCard from '../components/MapListingCard'
 import ListingMap, { type MapAnchor, type MapBounds } from '../components/ListingMap'
 import ListingComments from '../components/ListingComments'
 import ListingRatingBadge from '../components/ListingRatingBadge'
-import ListingRatingSection from '../components/ListingRatingSection'
+import ListingRatingSection, { type UserRatingUpdate } from '../components/ListingRatingSection'
 import ReportAction from '../components/ReportAction'
 import type { ListingRatingSummaryDto } from '../types/rating'
 import { Link } from 'react-router-dom'
@@ -150,6 +150,8 @@ export default function ExploreMapPage() {
     }
     return () => abortRef.current?.abort()
   }, [anchor, filters, runBounds, runNearby])
+
+  const [latestUserRating, setLatestUserRating] = useState<UserRatingUpdate | null>(null)
 
   function handleRatingUpdated(summary: ListingRatingSummaryDto) {
     setDetails(prev =>
@@ -551,8 +553,12 @@ export default function ExploreMapPage() {
                       initialAverageRating={details.averageRating}
                       initialRatingCount={details.ratingCount}
                       onRatingUpdated={handleRatingUpdated}
+                      onUserRatingChange={setLatestUserRating}
                     />
-                    <ListingComments listingId={details.id} />
+                    <ListingComments
+                      listingId={details.id}
+                      latestUserRating={latestUserRating}
+                    />
                   </>
                 )
               )}

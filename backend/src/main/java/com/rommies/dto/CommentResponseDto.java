@@ -8,6 +8,7 @@ public record CommentResponseDto(
         Long userId,
         String username,
         String content,
-        Instant createdAt
+        Instant createdAt,
+        Integer rating
 ) {
 }
