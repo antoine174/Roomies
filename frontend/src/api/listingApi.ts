@@ -233,7 +233,8 @@ export const getMyListings = (
   })
   if (status) params.set('status', status)
 
-  return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params}`)
+  return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params}`)}
+  
 export function isListerNotVerifiedError(err: unknown): boolean {
   return (
     typeof err === 'object' &&
