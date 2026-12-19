@@ -11,24 +11,28 @@ import { formatGender, formatType } from '../utils/listingFormat'
 interface ListingDetailsPanelProps {
   loading: boolean
   details: ListingDetailsDto | null
-  isFavorited: boolean
+  isFavorited?: boolean
   favoriteBusy?: boolean
-  onToggleFavorite: (id: number) => void
+  onToggleFavorite?: (id: number) => void
   onRatingUpdated?: (summary: ListingRatingSummaryDto) => void
   onClose: () => void
   panelRef?: RefObject<HTMLElement | null>
+  showFavoriteAction?: boolean
+  showCommunitySections?: boolean
   children?: ReactNode
 }
 
 export default function ListingDetailsPanel({
   loading,
   details,
-  isFavorited,
+  isFavorited = false,
   favoriteBusy = false,
   onToggleFavorite,
   onRatingUpdated,
   onClose,
   panelRef,
+  showFavoriteAction = true,
+  showCommunitySections = true,
   children,
 }: ListingDetailsPanelProps) {
   const [latestUserRating, setLatestUserRating] = useState<UserRatingUpdate | null>(null)
@@ -77,16 +81,18 @@ export default function ListingDetailsPanel({
                   targetOwnerId={details.listerId}
                   targetLabel={details.title}
                 />
-                <button
-                  type="button"
-                  className={`btn-editorial-ghost btn-sm fav-detail-btn ${
-                    isFavorited ? 'is-favorited' : ''
-                  }`}
-                  disabled={favoriteBusy}
-                  onClick={() => onToggleFavorite(details.id)}
-                >
-                  {isFavorited ? 'Saved in Favorites' : 'Save to Favorites'}
-                </button>
+                {showFavoriteAction && onToggleFavorite && (
+                  <button
+                    type="button"
+                    className={`btn-editorial-ghost btn-sm fav-detail-btn ${
+                      isFavorited ? 'is-favorited' : ''
+                    }`}
+                    disabled={favoriteBusy}
+                    onClick={() => onToggleFavorite(details.id)}
+                  >
+                    {isFavorited ? 'Saved in Favorites' : 'Save to Favorites'}
+                  </button>
+                )}
                 <button type="button" className="btn-editorial-ghost btn-sm" onClick={onClose}>
                   Close ×
                 </button>
@@ -153,17 +159,21 @@ export default function ListingDetailsPanel({
             )}
 
             {children}
-            <ListingRatingSection
-              listingId={details.id}
-              initialAverageRating={details.averageRating}
-              initialRatingCount={details.ratingCount}
-              onRatingUpdated={onRatingUpdated}
-              onUserRatingChange={setLatestUserRating}
-            />
-            <ListingComments
-              listingId={details.id}
-              latestUserRating={latestUserRating}
-            />
+            {showCommunitySections && (
+              <>
+                <ListingRatingSection
+                  listingId={details.id}
+                  initialAverageRating={details.averageRating}
+                  initialRatingCount={details.ratingCount}
+                  onRatingUpdated={onRatingUpdated}
+                  onUserRatingChange={setLatestUserRating}
+                />
+                <ListingComments
+                  listingId={details.id}
+                  latestUserRating={latestUserRating}
+                />
+              </>
+            )}
           </>
         )
       )}

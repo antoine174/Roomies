@@ -570,39 +570,43 @@ export default function HomePage() {
             </div>
 
             <div className="listings-grid">
-              {listings.map(item => (
-                <ListingCard
-                  key={item.id}
-                  item={item}
-                  isFavorited={favoriteIds.has(item.id)}
-                  favoriteBusy={busyFavoriteId === item.id}
-                  onSelect={id => void openDetails(id)}
-                  onToggleFavorite={id => void toggleFavorite(id)}
-                  footer={
-                    <div
-                      className="listing-card-cta-row"
-                      onClick={e => e.stopPropagation()}
-                      onKeyDown={e => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        className={
-                          user?.role === 'SEEKER'
-                            ? 'btn-editorial-primary btn-sm listing-book-btn'
-                            : 'btn-editorial-ghost btn-sm listing-book-btn'
-                        }
-                        onClick={() => openQuickBooking(item)}
+              {listings.map(item => {
+                const isOwnListing = user?.id === item.listerId
+
+                return (
+                  <ListingCard
+                    key={item.id}
+                    item={item}
+                    isFavorited={favoriteIds.has(item.id)}
+                    favoriteBusy={busyFavoriteId === item.id}
+                    onSelect={id => void openDetails(id)}
+                    onToggleFavorite={id => void toggleFavorite(id)}
+                    footer={
+                      <div
+                        className="listing-card-cta-row"
+                        onClick={e => e.stopPropagation()}
+                        onKeyDown={e => e.stopPropagation()}
                       >
-                        {user?.role === 'SEEKER'
-                          ? item.available
-                            ? 'Request to Book'
-                            : 'Check Status / Book'
-                          : 'Manage Requests'}
-                      </button>
-                    </div>
-                  }
-                />
-              ))}
+                        <button
+                          type="button"
+                          className={
+                            isOwnListing
+                              ? 'btn-editorial-ghost btn-sm listing-book-btn'
+                              : 'btn-editorial-primary btn-sm listing-book-btn'
+                          }
+                          onClick={() => openQuickBooking(item)}
+                        >
+                          {isOwnListing
+                            ? 'Manage Requests'
+                            : item.available
+                              ? 'Request to Book'
+                              : 'Check Status / Book'}
+                        </button>
+                      </div>
+                    }
+                  />
+                )
+              })}
             </div>
 
             {totalPages > 1 && (

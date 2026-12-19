@@ -136,4 +136,11 @@ public class ListingController {
         System.out.println("PRINCIPAL = " + (principal == null ? null : principal.getClass() + " / " + principal.getName()));
         return listingService.getListerListings(requireUserId(principal), status, page, size);
     }
+
+    @GetMapping("/mine/{id}")
+    public ListingDetailsDto getMyListingDetails(
+            @PathVariable Long id,
+            Authentication authentication) {
+        return listingService.getMyListingDetails(id, authentication);
+    }
 }

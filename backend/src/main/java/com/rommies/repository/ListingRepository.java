@@ -116,6 +116,19 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     """)
     Optional<ListingDetailsRow> findDetailsById(@Param("id") Long id);
 
+    @Query("""
+    select new com.rommies.dto.ListingDetailsRow(
+        l.listId, l.title, l.price, l.capacity, l.beds, l.availableSpots, l.availableFrom,
+        l.type, l.genderRestriction, l.rentalTerms, l.addressDetails, l.longitude, l.latitude,
+        g.name, a.name, l.listUserId)
+    from Listing l
+    left join Area a on a.id = l.areaId
+    left join Governate g on g.id = a.governateId
+    where l.listId = :id
+      and l.listUserId = :userId
+    """)
+    Optional<ListingDetailsRow> findOwnerDetailsById(@Param("id") Long id, @Param("userId") Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Listing l where l.listId = :id")
     Optional<Listing> findByIdForUpdate(@Param("id") Long id);
