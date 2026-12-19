@@ -1,7 +1,7 @@
 package com.rommies.dto;
 
 import java.math.BigDecimal;
-import java.sql.Date;
+import java.time.LocalDate;
 
 public interface MyListingRow {
     Long getId();
@@ -12,7 +12,7 @@ public interface MyListingRow {
     Integer getCapacity();
     Integer getAvailableSpots();
     Integer getBeds();
-    Date getAvailableFrom();
+    LocalDate getAvailableFrom();
     Integer getCountFlags();
     String getAreaName();
     String getCoverPublicId();

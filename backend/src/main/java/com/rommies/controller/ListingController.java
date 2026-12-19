@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.rommies.dto.AuthenticationDto;
 import com.rommies.dto.CreateListingRequest;
@@ -109,13 +111,29 @@ public class ListingController {
         return 2L;
     }
 
+    private Long requireUserId(Principal principal) {
+        if (principal == null || userRepository == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login required");
+        }
+        String firebaseUid;
+        if (principal instanceof Authentication auth && auth.getPrincipal() instanceof AuthenticationDto dto) {
+            firebaseUid = dto.getFirebaseUid();
+        } else {
+            firebaseUid = principal.getName();
+        }
+        return userRepository.findByFirebaseUid(firebaseUid)
+                .map(User::getId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "No user for this account"));
+    }
+
     @GetMapping("/mine")
     public Page<MyListingDto> getMyListings(
             @RequestParam(required = false) ListingStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             Principal principal) {
-        Long userId = resolveUserId(principal);
-        return listingService.getListerListings(userId, status, page, size);
+        System.out.println("PRINCIPAL = " + (principal == null ? null : principal.getClass() + " / " + principal.getName()));
+        return listingService.getListerListings(requireUserId(principal), status, page, size);
     }
 }

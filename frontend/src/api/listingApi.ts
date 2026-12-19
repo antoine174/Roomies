@@ -222,18 +222,19 @@ export function getListingsInBounds(
   return fetchMapJson<MapListingDto[]>(`/api/listings/bounds?${params.toString()}`, signal)
 }
 
-export const getMyListings = (
+export function getMyListings(
   page = 0,
   size = 12,
   status?: ListingStatus
-): Promise<PageResponse<MyListing>> => {
+): Promise<PageResponse<MyListing>> {
   const params = new URLSearchParams({
     page: String(page),
     size: String(size),
   })
   if (status) params.set('status', status)
 
-  return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params}`)}
+  return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params.toString()}`)
+}
   
 export function isListerNotVerifiedError(err: unknown): boolean {
   return (

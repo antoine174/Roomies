@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import { useAuth } from '../context/AuthContext'
 import { getMyListings } from '../api/listingApi'
 import type { ListingStatus, MyListing, PageResponse } from '../types/listing'
 import './MyListings.css'
@@ -14,6 +15,8 @@ const formatLabel = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase().replace('_', ' ')
 
 export default function MyListingsPage() {
+  const { user } = useAuth()
+
   const [tab, setTab] = useState<Tab>('ALL')
   const [page, setPage] = useState(0)
   const [data, setData] = useState<PageResponse<MyListing> | null>(null)
@@ -21,6 +24,8 @@ export default function MyListingsPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!user) return // wait until auth is ready
+
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -41,7 +46,7 @@ export default function MyListingsPage() {
     return () => {
       cancelled = true
     }
-  }, [tab, page])
+  }, [user, tab, page])
 
   const listings = data?.content ?? []
   const totalPages = Math.max(data?.totalPages ?? 0, 1)
@@ -92,8 +97,7 @@ export default function MyListingsPage() {
           <section className="surface-card ml-state">Loading…</section>
         ) : listings.length === 0 && !error ? (
           <section className="surface-card ml-state">
-            No listings here yet.{' '}
-            <Link to="/upload-listing">Upload one</Link>
+            No listings here yet. <Link to="/upload-listing">Upload one</Link>
           </section>
         ) : (
           <div className="ml-grid">

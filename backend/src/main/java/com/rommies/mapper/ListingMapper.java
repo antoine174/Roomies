@@ -153,7 +153,7 @@ public class ListingMapper {
                 r.getCapacity(),
                 r.getAvailableSpots(),
                 r.getBeds(),
-                r.getAvailableFrom() != null ? r.getAvailableFrom().toLocalDate() : null,
+                r.getAvailableFrom(),
                 r.getCountFlags(),
                 r.getAreaName(),
                 imageUrl(r.getCoverPublicId(), r.getCoverFormat())
