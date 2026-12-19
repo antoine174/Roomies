@@ -1,16 +1,28 @@
 package com.rommies.mapper;
 
-import com.rommies.dto.*;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import com.rommies.dto.AdminListingDto;
+import com.rommies.dto.AdminListingRow;
+import com.rommies.dto.CreateListingRequest;
+import com.rommies.dto.ListingCardDto;
+import com.rommies.dto.ListingCardRow;
+import com.rommies.dto.ListingDetailsDto;
+import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.ListingResponse;
+import com.rommies.dto.MapListingDto;
+import com.rommies.dto.MapListingRow;
+import com.rommies.dto.MyListingDto;
+import com.rommies.dto.MyListingRow;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.enums.ListingType;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Component
 public class ListingMapper {
@@ -129,5 +141,22 @@ public class ListingMapper {
         if (publicId == null || cloudName.isBlank()) return null;
         return "https://res.cloudinary.com/" + cloudName + "/image/upload/"
                 + publicId + (format != null ? "." + format : "");
+    }
+
+    public MyListingDto toMyListing(MyListingRow r) {
+        return new MyListingDto(
+                r.getId(),
+                r.getTitle(),
+                r.getPrice(),
+                r.getType(),
+                r.getStatus(),
+                r.getCapacity(),
+                r.getAvailableSpots(),
+                r.getBeds(),
+                r.getAvailableFrom() != null ? r.getAvailableFrom().toLocalDate() : null,
+                r.getCountFlags(),
+                r.getAreaName(),
+                imageUrl(r.getCoverPublicId(), r.getCoverFormat())
+        );
     }
 }

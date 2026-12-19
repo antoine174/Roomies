@@ -1,7 +1,25 @@
 package com.rommies.controller;
 
-import com.rommies.dto.CreateListingRequest;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.security.Principal;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.CreateListingRequest;
 import com.rommies.dto.ListingCardDto;
 import com.rommies.dto.ListingDetailsDto;
 import com.rommies.dto.ListingFilterDto;
@@ -13,18 +31,8 @@ import com.rommies.enums.GenderRestriction;
 import com.rommies.enums.ListingStatus;
 import com.rommies.repository.UserRepository;
 import com.rommies.service.ListingService;
-import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
-import java.net.URI;
-import java.security.Principal;
-import java.util.List;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping({"/listings", "/api/listings"})
@@ -102,7 +110,6 @@ public class ListingController {
     }
 
     @GetMapping("/mine")
-    @PreAuthorize("hasRole('LISTER')")
     public Page<MyListingDto> getMyListings(
             @RequestParam(required = false) ListingStatus status,
             @RequestParam(defaultValue = "0") int page,

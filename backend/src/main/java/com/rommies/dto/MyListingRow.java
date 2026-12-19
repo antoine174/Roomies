@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Date;
 
 public interface MyListingRow {
-    Long getListId();
+    Long getId();
     String getTitle();
     BigDecimal getPrice();
     String getType();
@@ -15,5 +15,6 @@ public interface MyListingRow {
     Date getAvailableFrom();
     Integer getCountFlags();
     String getAreaName();
-    String getCoverUrl();
+    String getCoverPublicId();
+    String getCoverFormat();
 }

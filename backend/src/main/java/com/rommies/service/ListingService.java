@@ -2,11 +2,13 @@ package com.rommies.service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,21 +37,9 @@ import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
 import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.ListingRepository;
-
-import jakarta.transaction.Transactional;
 import com.rommies.repository.UserRepository;
-import jakarta.transaction.Transactional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Map;
+import jakarta.transaction.Transactional;
 
 @Service
 public class ListingService {
@@ -265,22 +255,8 @@ public class ListingService {
     }
 
     public Page<MyListingDto> getListerListings(Long userId, ListingStatus status, int page, int size) {
-    Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
-    String statusName = status != null ? status.name() : null;
-
-    return listingRepository.findByLister(userId, statusName, pageable)
-            .map(r -> new MyListingDto(
-                    r.getListId(),
-                    r.getTitle(),
-                    r.getPrice(),
-                    r.getType(),
-                    r.getStatus(),
-                    r.getCapacity(),
-                    r.getAvailableSpots(),
-                    r.getBeds(),
-                    r.getAvailableFrom() != null ? r.getAvailableFrom().toLocalDate() : null,
-                    r.getCountFlags(),
-                    r.getAreaName(),
-                    r.getCoverUrl()));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        String statusName = status != null ? status.name() : null;
+        return listingRepository.findByLister(userId, statusName, pageable).map(listingMapper::toMyListing);
     }
 }
