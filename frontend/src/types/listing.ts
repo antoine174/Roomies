@@ -164,3 +164,19 @@ export interface AdminListingDto {
   governateName: string | null
   areaName: string | null
 }
+
+/** Mirrors backend com.rommies.dto.MyListingDto */
+export interface MyListing {
+  id: number
+  title: string
+  price: number
+  type: ListingType
+  status: ListingStatus
+  capacity: number
+  availableSpots: number
+  beds: number | null
+  availableFrom: string | null
+  countFlags: number
+  areaName: string | null
+  coverUrl: string | null
+}

@@ -11,6 +11,8 @@ import type {
   PageResponse,
   SaveMediaRequest,
   UploadSignature,
+  ListingStatus,
+  MyListing
 } from '../types/listing'
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -220,6 +222,19 @@ export function getListingsInBounds(
   return fetchMapJson<MapListingDto[]>(`/api/listings/bounds?${params.toString()}`, signal)
 }
 
+export const getMyListings = (
+  page = 0,
+  size = 12,
+  status?: ListingStatus
+): Promise<PageResponse<MyListing>> => {
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  })
+  if (status) params.set('status', status)
+
+  return apiRequest<PageResponse<MyListing>>(`/listings/mine?${params}`)}
+  
 export function isListerNotVerifiedError(err: unknown): boolean {
   return (
     typeof err === 'object' &&

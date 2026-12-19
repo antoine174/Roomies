@@ -1,6 +1,28 @@
 package com.rommies.service;
 
-import com.rommies.dto.*;
+import java.math.BigDecimal;
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.rommies.dto.AdminListingDto;
+import com.rommies.dto.AuthenticationDto;
+import com.rommies.dto.CreateListingRequest;
+import com.rommies.dto.ListingCardDto;
+import com.rommies.dto.ListingCardRow;
+import com.rommies.dto.ListingDetailsDto;
+import com.rommies.dto.ListingDetailsRow;
+import com.rommies.dto.ListingFilterDto;
+import com.rommies.dto.ListingRatingSummaryDto;
+import com.rommies.dto.ListingResponse;
+import com.rommies.dto.MapListingDto;
+import com.rommies.dto.MapListingRow;
+import com.rommies.dto.MyListingDto;
 import com.rommies.entity.Listing;
 import com.rommies.entity.ListingMedia;
 import com.rommies.entity.User;
@@ -13,6 +35,8 @@ import com.rommies.mapper.ListingMapper;
 import com.rommies.repository.ListingMediaRepository;
 import com.rommies.repository.ListingRatingRepository;
 import com.rommies.repository.ListingRepository;
+
+import jakarta.transaction.Transactional;
 import com.rommies.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
@@ -238,5 +262,25 @@ public class ListingService {
 
         listing.setStatus(decision);
         return listingMapper.toResponse(listingRepository.save(listing));
+    }
+
+    public Page<MyListingDto> getListerListings(Long userId, ListingStatus status, int page, int size) {
+    Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+    String statusName = status != null ? status.name() : null;
+
+    return listingRepository.findByLister(userId, statusName, pageable)
+            .map(r -> new MyListingDto(
+                    r.getListId(),
+                    r.getTitle(),
+                    r.getPrice(),
+                    r.getType(),
+                    r.getStatus(),
+                    r.getCapacity(),
+                    r.getAvailableSpots(),
+                    r.getBeds(),
+                    r.getAvailableFrom() != null ? r.getAvailableFrom().toLocalDate() : null,
+                    r.getCountFlags(),
+                    r.getAreaName(),
+                    r.getCoverUrl()));
     }
 }

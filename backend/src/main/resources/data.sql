@@ -5,20 +5,20 @@
 -- 1. CREATE TABLES (THE SCHEMA)
 -- ==========================================
 
-CREATE TABLE governate (
+CREATE TABLE IF NOT EXISTS governate (
                            governate_id INT PRIMARY KEY,
                            governate_name VARCHAR(255) NOT NULL
 );
 
 
-CREATE TABLE area (
+CREATE TABLE IF NOT EXISTS area (
                         area_id BIGSERIAL PRIMARY KEY,
                         area_name VARCHAR(100) NOT NULL,
                         governate_id INT NOT NULL REFERENCES governate(governate_id),
                         UNIQUE (governate_id, area_name)
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
                        user_id BIGSERIAL PRIMARY KEY,
                        firebase_uid VARCHAR(128) NOT NULL UNIQUE,
                        username VARCHAR(255) NOT NULL,
@@ -28,11 +28,11 @@ CREATE TABLE users (
                        phone_number VARCHAR(50)
 );
 
-CREATE TABLE admin (
+CREATE TABLE IF NOT EXISTS admin (
                        user_id INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE
 );
 
-CREATE TABLE listing (
+CREATE TABLE IF NOT EXISTS listing (
                          list_id BIGSERIAL PRIMARY KEY,
                          title VARCHAR(255) NOT NULL,
                          longitude NUMERIC(9,6) NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE listing (
                              CHECK (status IN ('APPROVED','PENDING','DECLINED'))
 );
 
-CREATE TABLE listing_media(
+CREATE TABLE IF NOT EXISTS listing_media(
                         media_id BIGSERIAL PRIMARY KEY,
                         list_id INT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
                         resource_type VARCHAR(20) NOT NULL,
@@ -66,7 +66,6 @@ CREATE TABLE listing_media(
                         is_cover BOOLEAN NOT NULL DEFAULT FALSE,
                         created_at TIMESTAMP NOT NULL DEFAULT now()
 );
-
 
 -- ==========================================
 -- 2. INSERT DATA (THE SEED)
@@ -84,7 +83,8 @@ ON CONFLICT (governate_id) DO NOTHING;
 
 INSERT INTO area (area_name, governate_id) VALUES
     ('Camp Caesar', 1), ('Smouha', 1), ('Sidi Gaber', 1), ('Miami', 1),
-    ('Nasr City', 2), ('Maadi', 2), ('Heliopolis', 2);
+    ('Nasr City', 2), ('Maadi', 2), ('Heliopolis', 2)
+ON CONFLICT (governate_id, area_name) DO NOTHING;
 
 INSERT INTO users (user_id, firebase_uid, username, email, role, profile_pic, phone_number) VALUES
                                                                                                 (1, 'firebase_uid_admin_1', 'sys_admin', 'admin@rommies.com', 'ADMIN', 'https://rommies.app/pics/admin.jpg', '+201111111111'),
@@ -92,6 +92,7 @@ INSERT INTO users (user_id, firebase_uid, username, email, role, profile_pic, ph
                                                                                                 (3, 'firebase_uid_seeker_3', 'student_seeker', 'student@rommies.com', 'SEEKER', 'https://rommies.app/pics/user3.jpg', '+201000000000'),
                                                                                                 (4, '6UdmzuemrkQxoPInAJ2YIyqkiIc2', 'sobhyantoine', 'sobhyantoine@gmail.com', 'LISTER', 'https://rommies.app/pics/user4.jpg', '+201200000000')
 ON CONFLICT (user_id) DO NOTHING;
+
 SELECT setval(pg_get_serial_sequence('users', 'user_id'),
               (SELECT MAX(user_id) FROM users));
 
@@ -117,13 +118,15 @@ INSERT INTO listing (
     'Nasr City, near the metro',
     2, 0, 0, 5, 6500, 3, 3, '2027-01-01', 'APARTMENT', 'MALE', 'APPROVED')
 ON CONFLICT (list_id) DO NOTHING;
+
 SELECT setval(pg_get_serial_sequence('listing', 'list_id'),
               (SELECT MAX(list_id) FROM listing));
 
 INSERT INTO listing_media (list_id, resource_type, public_id, format, position, is_cover) VALUES
     (1, 'image', 'listings/1/cover', 'jpg', 0, TRUE),
     (2, 'image', 'listings/2/cover', 'jpg', 0, TRUE),
-    (3, 'image', 'listings/3/cover', 'jpg', 0, TRUE);
+    (3, 'image', 'listings/3/cover', 'jpg', 0, TRUE)
+ON CONFLICT (public_id) DO NOTHING;
 
 -- changeset team:2
 SELECT setval(
@@ -148,6 +151,7 @@ CREATE TABLE IF NOT EXISTS categories (
     category_id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE
 );
+
 CREATE TABLE IF NOT EXISTS habit_categories (
     category_id INT NOT NULL REFERENCES categories(category_id) ON DELETE CASCADE,
     habit_id INT NOT NULL REFERENCES habits(habit_id) ON DELETE CASCADE,
@@ -215,6 +219,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_active_request_per_user_listing
 -- changeset team:5
 CREATE INDEX IF NOT EXISTS idx_listing_status_lat_lng
     ON listing (status, latitude, longitude);
+
 CREATE TABLE IF NOT EXISTS user_favorites (
     user_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     list_id BIGINT NOT NULL REFERENCES listing(list_id) ON DELETE CASCADE,
