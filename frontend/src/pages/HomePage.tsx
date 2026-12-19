@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar'
 import BookingPanel, { type BookingTargetListing } from '../components/BookingPanel'
 import ListingCard from '../components/ListingCard'
 import ListingDetailsPanel from '../components/ListingDetailsPanel'
+import MoveInDatePicker from '../components/MoveInDatePicker'
 import { useAuth } from '../context/AuthContext'
 import { getListingDetails, getListings } from '../api/listingApi'
 import { deleteFavorite, getFavoriteIds, saveFavorite } from '../api/favoriteApi'
@@ -476,12 +477,12 @@ export default function HomePage() {
               </div>
 
               <div className="field-block">
-                <label htmlFor="filter-move-in-date">Move-in Date</label>
-                <input
+                <label htmlFor="filter-move-in-date">Available By (Move-in Date)</label>
+                <MoveInDatePicker
                   id="filter-move-in-date"
-                  type="date"
                   value={moveInDateInput}
-                  onChange={e => setMoveInDateInput(e.target.value)}
+                  onChange={setMoveInDateInput}
+                  helperText="Shows listings available on or before this date."
                 />
               </div>
 
